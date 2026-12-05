@@ -1,6 +1,8 @@
 """ML command - train and manage ML models."""
 import argparse
+from pathlib import Path
 from prism.cli.command import BaseCommand, CommandResult
+from prism.core.ml import LocatorRanker
 
 
 class MLCommand(BaseCommand):
@@ -51,19 +53,70 @@ class MLCommand(BaseCommand):
         self.logger.info(f"Data: {args.data}")
         self.logger.info(f"Epochs: {args.epochs}")
 
-        # TODO: Implement model training
-        # 1. Load training data
-        # 2. Feature engineering
-        # 3. Train model
-        # 4. Cross-validation
-        # 5. Save model
+        data_path = Path(args.data)
+        if not data_path.exists():
+            return CommandResult(
+                success=False,
+                message=f"✗ Data file not found: {data_path}",
+                exit_code=1
+            )
 
-        return CommandResult(
-            success=True,
-            message=f"✓ Model training complete",
-            exit_code=0,
-            data={"model": args.model, "epochs": args.epochs}
-        )
+        try:
+            import json
+
+            # Load training data
+            with open(data_path, 'r') as f:
+                data = json.load(f)
+
+            if not isinstance(data, list):
+                return CommandResult(
+                    success=False,
+                    message="✗ Data must be a JSON array of training samples",
+                    exit_code=1
+                )
+
+            # Initialize ranker
+            ranker = LocatorRanker()
+
+            # Format data as (locator_type, locator_value, success)
+            training_data = [
+                (item["type"], item["value"], item.get("success", True))
+                for item in data
+            ]
+
+            # Train model
+            self.logger.info(f"Training on {len(training_data)} samples...")
+            metrics = ranker.train(training_data)
+
+            # Save model
+            model_dir = Path("Prism_view/self_healing/ml/models")
+            model_dir.mkdir(parents=True, exist_ok=True)
+            model_path = model_dir / "locator_ranker.pkl"
+
+            ranker.save(str(model_path))
+
+            message = f"✓ Model training complete\n  Samples: {metrics.get('train_samples', 0)}\n  Features: {metrics.get('feature_count', 0)}"
+            if 'validation_score' in metrics:
+                message += f"\n  Val Score: {metrics['validation_score']:.3f}"
+
+            return CommandResult(
+                success=True,
+                message=message,
+                exit_code=0,
+                data={
+                    "model": args.model,
+                    "epochs": args.epochs,
+                    "metrics": metrics,
+                    "model_path": str(model_path)
+                }
+            )
+
+        except Exception as e:
+            return CommandResult(
+                success=False,
+                message=f"✗ Training failed: {e}",
+                exit_code=1
+            )
 
     def _eval_model(self, args) -> CommandResult:
         """Evaluate ML model."""

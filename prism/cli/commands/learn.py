@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 from prism.cli.command import BaseCommand, CommandResult
+from prism.core.parsers.factory import ParserFactory
 
 
 class LearnCommand(BaseCommand):
@@ -27,7 +28,7 @@ class LearnCommand(BaseCommand):
         parser.add_argument(
             "--language",
             type=str,
-            choices=["python", "typescript", "javascript", "java"],
+            choices=["python", "typescript", "javascript", "java", "csharp"],
             default="python",
             help="Target language"
         )
@@ -58,23 +59,50 @@ class LearnCommand(BaseCommand):
         self.logger.info(f"Scanning {scan_path} for {args.language} files...")
         self.logger.info(f"Framework: {args.framework}")
 
-        # Placeholder for actual implementation
-        files_found = self._scan_directory(scan_path)
+        # Scan and parse files using AST-based parsers
+        parsed_elements = self._scan_and_parse_directory(scan_path, args.language)
 
         return CommandResult(
             success=True,
-            message=f"✓ Learning complete — Found {len(files_found)} files",
+            message=f"✓ Learning complete — Found {len(parsed_elements)} code elements",
             exit_code=0,
-            data={"files_found": len(files_found), "files": files_found}
+            data={"elements_found": len(parsed_elements), "language": args.language}
         )
 
-    def _scan_directory(self, path: Path) -> list:
-        """Scan directory for application files."""
-        # TODO: Replace with actual file scanner
-        extensions = [".py", ".js", ".ts", ".jsx", ".tsx", ".java"]
-        files = []
+    def _scan_and_parse_directory(self, path: Path, language: str) -> list:
+        """Scan directory and parse files using AST-based parsers."""
+        elements = []
 
+        # Map language to file extensions
+        lang_extensions = {
+            "python": [".py"],
+            "typescript": [".ts", ".tsx"],
+            "javascript": [".js", ".jsx"],
+            "java": [".java"],
+            "csharp": [".cs"],
+        }
+
+        extensions = lang_extensions.get(language, [])
+
+        # Find all relevant files
+        files = []
         for ext in extensions:
             files.extend(path.glob(f"**/*{ext}"))
 
-        return [str(f.relative_to(path)) for f in files]
+        # Parse each file
+        for file_path in files:
+            try:
+                parser = ParserFactory.get_parser(str(file_path))
+                if parser:
+                    file_elements = parser.parse()
+                    elements.extend(file_elements)
+
+                    if file_elements:
+                        rel_path = file_path.relative_to(path)
+                        self.logger.info(
+                            f"  Parsed {rel_path}: {len(file_elements)} elements"
+                        )
+            except Exception as e:
+                self.logger.debug(f"  Error parsing {file_path}: {e}")
+
+        return elements
