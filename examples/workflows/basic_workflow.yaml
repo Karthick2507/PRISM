@@ -1,0 +1,92 @@
+name: Basic Test Automation Workflow
+version: 1.0.0
+description: "Complete workflow: scan → learn → generate → shadow code → train → heal"
+execution_mode: sequential
+global_timeout: 86400  # 24 hours
+
+steps:
+  - name: scan_app
+    type: scan
+    description: "Scan application for locators"
+    params:
+      url: "http://localhost:3000"
+      depth: 3
+      headless: true
+    timeout: 1800
+    skip_on_error: false
+
+  - name: learn_patterns
+    type: learn
+    description: "Learn locator patterns from app"
+    params:
+      min_confidence: 0.8
+      batch_size: 100
+    timeout: 3600
+    depends_on:
+      - scan_app
+
+  - name: generate_tests
+    type: generate
+    description: "Generate test code from locators"
+    params:
+      languages:
+        - python
+        - typescript
+        - javascript
+      test_framework: pytest
+    timeout: 1800
+    depends_on:
+      - learn_patterns
+
+  - name: shadow_code
+    type: shadow_code
+    description: "Create shadow tests through Playwright"
+    params:
+      sample_size: 20
+      headless: true
+    timeout: 3600
+    depends_on:
+      - generate_tests
+
+  - name: train_model
+    type: train_model
+    description: "Train ML model for locator ranking"
+    params:
+      cv_folds: 5
+      min_success_rate: 0.3
+    timeout: 1800
+    depends_on:
+      - shadow_code
+
+  - name: run_tests
+    type: run_tests
+    description: "Execute generated tests"
+    params:
+      parallel: true
+      max_workers: 4
+    timeout: 3600
+    depends_on:
+      - generate_tests
+
+  - name: heal_failures
+    type: heal_failures
+    description: "Auto-heal failed tests using alternatives"
+    params:
+      max_attempts: 3
+      rerun_on_patch: true
+    timeout: 1800
+    depends_on:
+      - run_tests
+    retry: 1
+    skip_on_error: true
+
+  - name: export_results
+    type: export
+    description: "Export workflow results"
+    params:
+      format: json
+      include_metrics: true
+    timeout: 600
+    depends_on:
+      - train_model
+      - heal_failures
