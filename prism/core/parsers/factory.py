@@ -7,6 +7,7 @@ from prism.core.parsers.python_parser import PythonParser
 from prism.core.parsers.typescript_parser import TypeScriptParser
 from prism.core.parsers.javascript_parser import JavaScriptParser
 from prism.core.parsers.java_parser import JavaParser
+from prism.core.parsers.csharp_parser import CSharpParser
 
 
 class ParserFactory:
@@ -19,6 +20,7 @@ class ParserFactory:
         ".js": JavaScriptParser,
         ".jsx": JavaScriptParser,
         ".java": JavaParser,
+        ".cs": CSharpParser,
     }
 
     @classmethod

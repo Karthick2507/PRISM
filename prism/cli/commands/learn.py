@@ -28,7 +28,7 @@ class LearnCommand(BaseCommand):
         parser.add_argument(
             "--language",
             type=str,
-            choices=["python", "typescript", "javascript", "java"],
+            choices=["python", "typescript", "javascript", "java", "csharp"],
             default="python",
             help="Target language"
         )
@@ -79,6 +79,7 @@ class LearnCommand(BaseCommand):
             "typescript": [".ts", ".tsx"],
             "javascript": [".js", ".jsx"],
             "java": [".java"],
+            "csharp": [".cs"],
         }
 
         extensions = lang_extensions.get(language, [])

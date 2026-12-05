@@ -26,7 +26,7 @@ class GenerateCommand(BaseCommand):
         parser.add_argument(
             "--language",
             type=str,
-            choices=["python", "typescript", "javascript", "java"],
+            choices=["python", "typescript", "javascript", "java", "csharp"],
             default="python",
             help="Target language for generated tests"
         )
