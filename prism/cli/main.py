@@ -8,6 +8,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from prism.cli.commands.preflight import PreflightCommand
+from prism.cli.commands.learn import LearnCommand
+from prism.cli.commands.record import RecordCommand
+from prism.cli.commands.generate import GenerateCommand
+from prism.cli.commands.heal import HealCommand
+from prism.cli.commands.ml import MLCommand
+from prism.cli.commands.config import ConfigCommand
 
 # Set up basic logging
 logging.basicConfig(
@@ -23,13 +29,12 @@ class PrismCLI:
         self.logger = logging.getLogger("prism.cli")
         self.commands = {
             "preflight": PreflightCommand(),
-            # Additional commands will be added here as we build them
-            # "learn": LearnCommand(),
-            # "record": RecordCommand(),
-            # "generate": GenerateCommand(),
-            # "heal": HealCommand(),
-            # "ml": MLCommand(),
-            # "config": ConfigCommand(),
+            "learn": LearnCommand(),
+            "record": RecordCommand(),
+            "generate": GenerateCommand(),
+            "heal": HealCommand(),
+            "ml": MLCommand(),
+            "config": ConfigCommand(),
         }
 
     def build_parser(self) -> argparse.ArgumentParser:
