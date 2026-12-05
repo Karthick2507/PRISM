@@ -5,6 +5,7 @@ from pathlib import Path
 
 from prism.cli.command import BaseCommand, CommandResult
 from prism.cli.workflow import WorkflowParser, WorkflowExecutor, StepType
+from prism.cli.workflow.handlers import StepHandlers
 
 
 class WorkflowCommand(BaseCommand):
@@ -297,23 +298,11 @@ class WorkflowCommand(BaseCommand):
         """Register step handlers from PRISM components."""
         self.logger.info("Registering workflow step handlers")
 
-        # TODO: Register handlers for each step type
-        # These will integrate with existing PRISM components:
-        # - SCAN: Use scanner from FLAW #1
-        # - LEARN: Use learner from FLAW #2
-        # - GENERATE: Use generator from FLAW #5
-        # - SHADOW_CODE: Use RecordingSession from FLAW #6
-        # - TRAIN_MODEL: Use ModelTrainer from FLAW #9
-        # - HEAL_FAILURES: Use HealingOrchestrator from FLAW #7
-        # - RUN_TESTS: Use test runner
-        # - EXPORT: Export results
+        # Register actual handlers for each step type
+        handlers = StepHandlers.create_handlers()
 
-        # For now, register dummy handlers
-        def dummy_handler(step, workflow):
-            self.logger.info(f"  Executing step: {step.name}")
-            return {}
-
-        for step_type in StepType:
-            executor.register_handler(step_type.value, dummy_handler)
+        for step_type, handler in handlers.items():
+            executor.register_handler(step_type, handler)
+            self.logger.debug(f"  Registered handler for: {step_type}")
 
         self.logger.info(f"Registered {len(executor.step_handlers)} handlers")
