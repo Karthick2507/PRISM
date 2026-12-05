@@ -36,6 +36,10 @@ pytest_cache/
 sessions
 sessions/
 
+# Temporary test files (development only)
+test_flaw*.py
+test_phase*.py
+
 # Playwright
 test-results/
 Astra_OLD/playwright-report/
