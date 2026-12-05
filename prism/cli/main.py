@@ -14,6 +14,7 @@ from prism.cli.commands.generate import GenerateCommand
 from prism.cli.commands.heal import HealCommand
 from prism.cli.commands.ml import MLCommand
 from prism.cli.commands.config import ConfigCommand
+from prism.cli.commands.workflow import WorkflowCommand
 
 # Set up basic logging
 logging.basicConfig(
@@ -35,6 +36,7 @@ class PrismCLI:
             "heal": HealCommand(),
             "ml": MLCommand(),
             "config": ConfigCommand(),
+            "workflow": WorkflowCommand(),
         }
 
     def build_parser(self) -> argparse.ArgumentParser:
