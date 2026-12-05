@@ -39,7 +39,7 @@ dependencies = [
 ]
 
 [project.scripts]
-prism = "main:main"
+prism = "prism.cli.main:main"
 
 [project.urls]
 Documentation = "https://github.com/karthick2507/prism"
@@ -50,7 +50,7 @@ py-modules = ["main", "conftest"]
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["Prism_view*", "core*"]
+include = ["Prism_view*", "core*", "prism*"]
 exclude = ["Data*", "tests*"]
 
 [tool.setuptools.package-data]
