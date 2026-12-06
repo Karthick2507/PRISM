@@ -5,7 +5,7 @@ execution_mode: sequential
 global_timeout: 86400  # 24 hours
 
 steps:
-  - name: scan_app
+  - name: scan
     type: scan
     description: "Scan application for locators"
     params:
@@ -15,7 +15,7 @@ steps:
     timeout: 1800
     skip_on_error: false
 
-  - name: learn_patterns
+  - name: learn
     type: learn
     description: "Learn locator patterns from app"
     params:
@@ -23,9 +23,9 @@ steps:
       batch_size: 100
     timeout: 3600
     depends_on:
-      - scan_app
+      - scan
 
-  - name: generate_tests
+  - name: generate
     type: generate
     description: "Generate test code from locators"
     params:
@@ -36,7 +36,7 @@ steps:
       test_framework: pytest
     timeout: 1800
     depends_on:
-      - learn_patterns
+      - learn
 
   - name: shadow_code
     type: shadow_code
@@ -46,7 +46,7 @@ steps:
       headless: true
     timeout: 3600
     depends_on:
-      - generate_tests
+      - generate
 
   - name: train_model
     type: train_model
@@ -66,7 +66,7 @@ steps:
       max_workers: 4
     timeout: 3600
     depends_on:
-      - generate_tests
+      - generate
 
   - name: heal_failures
     type: heal_failures
