@@ -478,6 +478,20 @@ steps:
 ```
 
 
+## 🔌 Plugin Setup
+
+PRISM can be integrated as:
+- **CLI Tool** - Local command-line usage
+- **VS Code Extension** - IDE integration
+- **JetBrains Plugin** - PyCharm/IntelliJ integration
+- **Python Package** - Direct Python API
+- **pytest Plugin** - Test framework integration
+- **Docker Container** - Containerized deployment
+
+See **[PLUGIN_SETUP.md](PLUGIN_SETUP.md)** for detailed instructions on setting up PRISM as a plugin for your IDE or workflow.
+
+---
+
 ## 🎉 Get Started!
 
 You're all set! Follow the Quick Start above to begin using PRISM. 🚀
