@@ -46,13 +46,13 @@ playwright install chromium
 
 ### 2. Scan Your Code
 ```bash
-python main.py workflow run --file examples/workflows/basic_workflow.yaml --step scan_app
+python main.py workflow run --file examples/workflows/basic_workflow.yaml --step scan
 ```
 This analyzes your repository and stores findings in `data/knowledge_base.json`
 
 ### 3. Learn Patterns
 ```bash
-python main.py workflow run --file examples/workflows/basic_workflow.yaml --step learn_patterns
+python main.py workflow run --file examples/workflows/basic_workflow.yaml --step learn
 ```
 Now PRISM understands your code conventions and style.
 
@@ -76,40 +76,40 @@ A browser opens. Do some actions. Close it. PRISM generates test files.
        │  PHASE 1: PRE-PROCESSING               │
        │  Scan → Learn → Build Knowledge Base   │
        ├────────────────────────────────────────┤
-       │ FLAW #1: Scanner                       │
-       │  └─ Parses all code (Python AST,      │
-       │     JS/TS/Java/C# regex)              │
-       │  └─ Extracts: functions, classes,     │
-       │     imports, testing patterns         │
+       │ #1: Scanner                            │
+       │  └─ Parses all code (Python AST,       │
+       │     JS/TS/Java/C# regex)               │
+       │  └─ Extracts: functions, classes,      │
+       │     imports, testing patterns          │
        │                                        │
-       │ FLAW #2: Learner                       │
-       │  └─ Analyzes patterns from scanning   │
-       │  └─ Builds knowledge base JSON        │
-       │  └─ Pre-trains ML model               │
+       │ #2: Learner                            │
+       │  └─ Analyzes patterns from scanning    │
+       │  └─ Builds knowledge base JSON         │
+       │  └─ Pre-trains ML model                │
        │                                        │
-       │ OUTPUT: knowledge_base.json + ML model│
-       └────────────────┬─────────────────────┘
+       │ OUTPUT: knowledge_base.json + ML model │
+       └────────────────┬───────────────────────┘
                         │
        ┌────────────────▼─────────────────────┐
        │  PHASE 2: RUNTIME TEST GENERATION    │
        │  Shadow Coding + Self-Healing        │
-       ├─────────────────────────────────────┤
-       │ FLAW #6: Shadow Coder                │
-       │  └─ Records your browser actions    │
-       │  └─ Transforms raw recording        │
-       │  └─ Applies learned conventions     │
-       │                                       │
-       │ FLAW #9: ML Ranker                   │
+       ├──────────────────────────────────────┤
+       │ #3: Shadow Coder                     │
+       │  └─ Records your browser actions     │
+       │  └─ Transforms raw recording         │
+       │  └─ Applies learned conventions      │
+       │                                      │
+       │ #4: ML Ranker                        │
        │  └─ 24-feature ML model              │
-       │  └─ Ranks locators by confidence    │
-       │  └─ Chooses best selector per elem  │
-       │                                       │
-       │ FLAW #7: Self-Healer                 │
+       │  └─ Ranks locators by confidence     │
+       │  └─ Chooses best selector per elem   │
+       │                                      │
+       │ #5: Self-Healer                      │
        │  └─ Locator broke? Finds alternatives│
-       │  └─ 6-strategy pipeline             │
-       │  └─ Updates registry for next time  │
-       │                                       │
-       │ OTHER: Workflow Engine (10 FLAWs)   │
+       │  └─ 6-strategy pipeline              │
+       │  └─ Updates registry for next time   │
+       │                                      │
+       │                                      │
        └────────────────┬─────────────────────┘
                         │
        ┌────────────────▼─────────────────────┐
@@ -119,7 +119,7 @@ A browser opens. Do some actions. Close it. PRISM generates test files.
        │ • {entity}_test.py (test scaffold)   │
        │ • Base_page.py (shared helpers)      │
        │ • {entity}_Data.json (test data)     │
-       └─────────────────────────────────────┘
+       └──────────────────────────────────────┘
 ```
 
 ---
@@ -134,14 +134,14 @@ PRISM/
 ├── pytest.ini
 │
 ├── prism/                      ← Main source code
-│   ├── scanner/               ← FLAW #1: Code Scanner
+│   ├── scanner/               ← 1: Code Scanner
 │   │   ├── code_parser.py     (1,381 lines - multi-language parser)
 │   │   ├── pattern_extractor.py (extract naming/testing/UI patterns)
 │   │   ├── framework_detector.py (detect frameworks)
 │   │   ├── app_scanner.py     (orchestrator)
 │   │   └── __init__.py
 │   │
-│   ├── learner/               ← FLAW #2: Pattern Learner
+│   ├── learner/               ← #2: Pattern Learner
 │   │   ├── pattern_analyzer.py (analyze patterns from scan)
 │   │   ├── knowledge_builder.py (build knowledge base)
 │   │   ├── model_prewarmup.py (train ML model)
@@ -328,9 +328,9 @@ PRISM uses YAML-based workflows to orchestrate test automation steps. Workflows 
 
 **Basic Workflow** (`examples/workflows/basic_workflow.yaml`)
 Complete end-to-end workflow:
-1. `scan_app` - Scan repository for code patterns
-2. `learn_patterns` - Analyze patterns and build knowledge base
-3. `generate_tests` - Generate test code
+1. `scan` - Scan repository for code patterns
+2. `learn` - Analyze patterns and build knowledge base
+3. `generate` - Generate test code
 4. `shadow_code` - Record browser interactions
 5. `train_model` - Train ML model for locator ranking
 6. `run_tests` - Execute generated tests
@@ -344,7 +344,7 @@ Complete end-to-end workflow:
 python main.py workflow run --file examples/workflows/basic_workflow.yaml
 
 # Run specific step
-python main.py workflow run --file examples/workflows/basic_workflow.yaml --step scan_app
+python main.py workflow run --file examples/workflows/basic_workflow.yaml --step scan
 
 # Run with environment
 python main.py workflow run --file examples/workflows/basic_workflow.yaml --env prod
@@ -369,69 +369,6 @@ steps:
       - other_step
 ```
 
-### Step Types
-
-| Type | Purpose | Phase |
-|------|---------|-------|
-| `scan` | Scan repository code | 1 |
-| `learn` | Build knowledge base | 1 |
-| `generate` | Generate test code | 1 |
-| `shadow_code` | Record browser interactions | 2 |
-| `train_model` | Train ML model | 2 |
-| `run_tests` | Execute tests | 2 |
-| `heal_failures` | Auto-fix failed tests | 2 |
-| `export` | Export results | 2 |
-
----
-
-## 📚 The 10 Core Components (FLAWs)
-
-| # | Name | Phase | What it Does |
-|---|------|-------|-------------|
-| **1** | **Scanner** | Phase 1 | Scans repository code, extracts functions/classes/patterns |
-| **2** | **Learner** | Phase 1 | Analyzes patterns, builds knowledge base, trains ML model |
-| **3** | *Code Generator* | Phase 2 | (Future: enhanced code generation) |
-| **4** | *Failure Detector* | Phase 2 | (Future: failure detection) |
-| **5** | *Registry Manager* | Phase 2 | (Future: registry management) |
-| **6** | **Shadow Coder** | Phase 2 | Records browser interactions, generates test code |
-| **7** | **Self-Healer** | Phase 2 | Auto-fixes broken locators using 6-strategy pipeline |
-| **8** | *Assertion Generator* | Phase 2 | (Future: test assertions) |
-| **9** | **ML Ranker** | Phase 2 | Ranks locators using 24-feature ML model |
-| **10** | **Workflow Engine** | Both | Orchestrates all steps, runs workflows from YAML |
-
-### Implementation Status
-✅ FLAW #1: Scanner (1,381 lines - full multi-language support)  
-✅ FLAW #2: Learner (1,255 lines - complete pattern analysis)  
-✅ FLAW #6: Shadow Coder (refactored from legacy code)  
-✅ FLAW #7: Self-Healer (6-strategy healing pipeline)  
-✅ FLAW #9: ML Ranker (CatBoost with 24 features)  
-✅ FLAW #10: Workflow Engine (orchestrates all steps)  
-⏳ FLAW #3-5, #8: (Future implementation)
-
----
-
-## ❓ Common Questions
-
-**Q: Do I need to scan my code to use PRISM?**  
-A: No, PRISM works without scanning. Scanning just enables style matching.
-
-**Q: Can I mix languages?**  
-A: Yes! Python + Java + TypeScript all work together.
-
-**Q: Where are passwords stored?**  
-A: In `.env` file (in `.gitignore`). Never commit it.
-
-**Q: Does the ML model need GPU or internet?**  
-A: No. CatBoost runs on CPU only, 100% offline, no cloud.
-
----
-
-## 📞 Support & Community
-
-- **Issues**: Report bugs at https://github.com/Karthick2507/prism/issues
-- **Email**: karthickdaran@gmail.com
-
----
 
 ## 🎉 Get Started!
 
