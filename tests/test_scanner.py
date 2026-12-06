@@ -149,10 +149,11 @@ class TestAppScanner:
         scanner = AppScanner(str(prism_dir))
         files = scanner._find_code_files()
 
-        # Verify no files from skip directories
-        file_str = " ".join(files).lower()
+        # Verify no files from skip directories (check for path separator patterns)
         for skip_dir in scanner.SKIP_DIRS:
-            assert skip_dir not in file_str, f"Should skip {skip_dir}"
+            skip_pattern = f"/{skip_dir}/"
+            file_str = " ".join(str(f) for f in files).lower()
+            assert skip_pattern not in file_str, f"Should skip {skip_dir} directory"
 
 
 if __name__ == "__main__":

@@ -44,6 +44,9 @@ class CodeParser:
         ".cs": "csharp",
     }
 
+    # Convenience set of supported extensions
+    SUPPORTED_EXTENSIONS = set(SUPPORTED_LANGUAGES.keys())
+
     @classmethod
     def parse_file(cls, file_path: str) -> ParsedFile:
         """Parse a code file and extract elements.
