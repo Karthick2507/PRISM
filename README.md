@@ -20,6 +20,71 @@ Before shadow coding starts, PRISM analyzes your entire repository to understand
 
 This knowledge gets stored in a **knowledge base** (JSON) and **ML model** (pre-trained CatBoost).
 
+### **WHEN to Scan**
+
+1. **Initial Setup**
+   - First time analyzing application
+   - New feature added to app
+   - Major UI redesign
+   - Quarterly refresh
+
+2. **Scheduled**
+   - Daily/weekly automated scan
+   - CI/CD pipeline trigger
+   - After deployment
+
+3. **On-Demand**
+   - User requests new tests
+   - New test suite needed
+   - Regression test preparation
+
+### **WHY Scan**
+
+```
+Problem: Manual locator creation is:
+  ✗ Time-consuming (hours per page)
+  ✗ Error-prone (typos, wrong selectors)
+  ✗ Unmaintainable (breaks with UI changes)
+  ✗ Not scalable (1000s of elements)
+
+Solution: Automated scanning discovers:
+  ✅ All interactive elements automatically
+  ✅ Generates optimized locators
+  ✅ Stores in registry for reuse
+  ✅ Scales to 1000s of elements
+```
+
+### **WHEN to Learn**
+
+1. **After Scan**
+   - Analyze newly scanned locators
+   - Extract patterns from large apps
+
+2. **Periodic**
+   - Analyze test execution history
+   - Learn from failure patterns
+   - Extract emerging patterns
+
+3. **Before ML Training**
+   - Prerequisite for FLAW #3 ML model
+   - Pattern analysis needed for features
+
+### **WHY Learn**
+
+```
+Scan generates raw locators.
+Learn extracts PATTERNS:
+
+Raw: 100 ID selectors, 50 CSS, 30 XPath
+Learn: "ID selectors are most reliable"
+
+Raw: button_login, button_register, button_submit
+Learn: "Buttons use button_* naming pattern"
+
+Raw: Mixed success rates
+Learn: "ID > CSS > XPath success hierarchy"
+```
+
 ### Phase 2: Runtime Test Generation (Shadow Coding)
 When you use the app:
 1. PRISM **records** your interactions (clicks, typing, navigation)
@@ -29,7 +94,26 @@ When you use the app:
 
 **Result**: Generated tests that feel like your team wrote them, not by an automated tool.
 
+### **WHY Generate**
+
+```
+Learn extracts patterns.
+Generate creates TEST CODE using best patterns:
+
+Before (Manual):
+  - Write 1000s of test lines
+  - 50+ hours per 50-page app
+  - Prone to errors
+  - Hard to maintain
+
+After (Auto-generate):
+  - Generated in minutes
+  - Follows best patterns
+  - Uses ML rankings
+  - Self-maintaining
+```
 ---
+
 
 ## 🚀 Quick Start (5 Minutes)
 
@@ -122,6 +206,30 @@ A browser opens. Do some actions. Close it. PRISM generates test files.
        └──────────────────────────────────────┘
 ```
 
+### **Shadow Coding (Recording-Based)**
+
+```
+┌─────────────────────────────────────────────────┐
+│ User Interacts with Application (Live)          │
+└─────────────────────────────────────────────────┘
+              ↓
+        ┌──────────────────┐
+        │  PLAYWRIGHT REC  │  Record interactions
+        │                  │  Capture events
+        └──────────────────┘
+              ↓
+        ┌──────────────────┐
+        │  LOCATOR EXTRACT │  Generate alternatives
+        │                  │  Rank with ML (optional)
+        └──────────────────┘
+              ↓
+        ┌──────────────────┐
+        │  CODE GENERATE   │  Create test code
+        │                  │  From recorded events
+        └──────────────────┘
+              ↓
+        Test Code (5 languages)
+```
 ---
 
 ## 📂 Repository Structure (What Goes Where)
