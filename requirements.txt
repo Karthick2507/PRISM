@@ -27,3 +27,9 @@ pyyaml>=6.0.1          # YAML data files
 openpyxl>=3.1.0        # XLSX data files
 python-docx>=1.1.0     # Word doc data files
 python-pptx>=0.6.23    # PPT data files
+
+# Configuration validation
+pydantic>=2.0.0
+
+# ML model training (CatBoost for locator ranking)
+catboost>=1.2.0

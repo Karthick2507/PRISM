@@ -230,6 +230,45 @@ If you see `Preflight OK.` you're ready.
 
 ---
 
+## 📦 Dependencies Overview
+
+PRISM has the following key dependencies:
+
+**Browser Automation:**
+- `playwright` - Browser automation for recording
+- `pytest-playwright` - Playwright integration with pytest
+
+**Testing:**
+- `pytest` - Test framework
+
+**Machine Learning:**
+- `numpy` - Numerical operations
+- `scikit-learn` - ML algorithms (self-healing baseline)
+- `catboost` - Gradient Boosting model for locator ranking (Phase 2)
+- `joblib` - Model serialization
+- `skl2onnx` - Export sklearn models to ONNX
+- `onnxruntime` - Run ONNX models locally (CPU-only, no cloud)
+
+**Data Processing:**
+- `pyyaml` - YAML file parsing (workflows, data)
+- `openpyxl` - Excel file reading
+- `python-docx` - Word document parsing
+- `python-pptx` - PowerPoint parsing
+- `pydantic` - Configuration validation
+
+**Configuration:**
+- `python-dotenv` - Load secrets from `.env`
+
+**Logging:**
+- `colorlog` - Colored console output
+
+All dependencies are in `requirements.txt` and installed with:
+```bash
+pip install -r requirements.txt
+```
+
+---
+
 ## ⚙️ Configuration
 
 ### config.json — Non-Secret Settings
@@ -278,6 +317,70 @@ python main.py ui --env=prod          # 1. CLI flag
 export ASTRA_ENV=prod
 # or uses default from config.json    # 2. Config file
 ```
+
+---
+
+## 🔄 Workflow System
+
+PRISM uses YAML-based workflows to orchestrate test automation steps. Workflows define a sequence of operations that execute in order or in parallel.
+
+### Available Workflows
+
+**Basic Workflow** (`examples/workflows/basic_workflow.yaml`)
+Complete end-to-end workflow:
+1. `scan_app` - Scan repository for code patterns
+2. `learn_patterns` - Analyze patterns and build knowledge base
+3. `generate_tests` - Generate test code
+4. `shadow_code` - Record browser interactions
+5. `train_model` - Train ML model for locator ranking
+6. `run_tests` - Execute generated tests
+7. `heal_failures` - Auto-fix broken tests
+8. `export_results` - Export results as JSON
+
+### Running Workflows
+
+```bash
+# Run entire workflow
+python main.py workflow run --file examples/workflows/basic_workflow.yaml
+
+# Run specific step
+python main.py workflow run --file examples/workflows/basic_workflow.yaml --step scan_app
+
+# Run with environment
+python main.py workflow run --file examples/workflows/basic_workflow.yaml --env prod
+```
+
+### Workflow Structure
+
+```yaml
+name: Workflow Name
+version: 1.0.0
+description: What this workflow does
+execution_mode: sequential  # or parallel
+
+steps:
+  - name: step_name
+    type: scan|learn|generate|shadow_code|train_model|run_tests|heal_failures|export
+    description: Step description
+    params:
+      key: value
+    timeout: 3600
+    depends_on:
+      - other_step
+```
+
+### Step Types
+
+| Type | Purpose | Phase |
+|------|---------|-------|
+| `scan` | Scan repository code | 1 |
+| `learn` | Build knowledge base | 1 |
+| `generate` | Generate test code | 1 |
+| `shadow_code` | Record browser interactions | 2 |
+| `train_model` | Train ML model | 2 |
+| `run_tests` | Execute tests | 2 |
+| `heal_failures` | Auto-fix failed tests | 2 |
+| `export` | Export results | 2 |
 
 ---
 
