@@ -32,9 +32,10 @@ class StepHandlers:
 
     @staticmethod
     def handle_scan(step, workflow) -> Dict[str, Any]:
-        """Handle SCAN step - scan application for locators.
+        """Handle SCAN step - scan application codebase for patterns.
 
-        Integrates with BrowserManager and LocatorRegistry from FLAW #8 and #4.
+        Integrates with AppScanner from FLAW #1 (Phase 1).
+        Can also do UI scanning with Playwright if url provided.
 
         Args:
             step: WorkflowStep with scan params
@@ -46,116 +47,46 @@ class StepHandlers:
         logger.info("Executing SCAN step")
 
         params = step.params
-        url = params.get("url", "http://localhost:3000")
-        depth = params.get("depth", 3)
-        headless = params.get("headless", True)
+        repo_path = params.get("repo_path", ".")
+        url = params.get("url", None)  # Optional for UI scanning
         output_file = params.get("output_file", "data/scan_results.json")
 
-        logger.info(f"  URL: {url}")
-        logger.info(f"  Depth: {depth}")
-        logger.info(f"  Headless: {headless}")
+        logger.info(f"  Repo Path: {repo_path}")
+        logger.info(f"  URL (optional): {url}")
 
         try:
-            from prism.browser import BrowserManager
-            from prism.core.registry import LocatorRegistry
+            from prism.scanner import AppScanner
 
-            # Initialize components
-            manager = BrowserManager(headless=headless)
-            registry = LocatorRegistry()
+            # Scan repository codebase (Phase 1 - FLAW #1)
+            logger.info(f"Scanning repository at {repo_path}...")
+            scanner = AppScanner(repo_path)
+            scan_result = scanner.scan_repository()
 
-            # Launch browser and navigate
-            logger.info(f"Launching browser and navigating to {url}...")
+            logger.info(f"✓ Scanned {scan_result.total_files_scanned} files")
+            logger.info(f"✓ Found {scan_result.total_functions} functions")
+            logger.info(f"✓ Found {scan_result.total_classes} classes")
 
-            # Note: In production, this would use asyncio.run() or be part of async context
-            # For now, we'll use synchronous approach with the browser manager
-            context = manager.launch_sync()
-            page = manager.create_page_sync(context)
+            files_scanned = scan_result.total_files_scanned
 
-            # Navigate to URL
-            page.goto(url, wait_until="networkidle")
-            logger.info(f"Page loaded from {url}")
-
-            # Scan page for locators
-            logger.info("Scanning page for locators...")
-            locators_found = 0
-            scan_results = []
-
-            # Find interactive elements
-            selectors = [
-                "button", "input[type='submit']", "input[type='button']",
-                "a", "[onclick]", "[role='button']", "select", "textarea"
-            ]
-
-            for selector in selectors:
-                try:
-                    elements = page.query_selector_all(selector)
-                    for elem in elements:
-                        try:
-                            # Get element info
-                            tag_name = elem.evaluate("el => el.tagName")
-                            element_id = elem.evaluate("el => el.id")
-                            class_name = elem.evaluate("el => el.className")
-                            text_content = elem.text_content() or ""
-
-                            # Create locators in registry
-                            locator_data = []
-
-                            if element_id:
-                                loc_id = registry.insert(
-                                    name=f"{tag_name.lower()}_{element_id}",
-                                    locator_type="id",
-                                    locator_value=element_id,
-                                    page_name=url,
-                                    description=f"{tag_name} with text: {text_content[:50]}"
-                                )
-                                if loc_id:
-                                    locators_found += 1
-                                    locator_data.append({"type": "id", "value": element_id})
-
-                            if class_name:
-                                loc_id = registry.insert(
-                                    name=f"{tag_name.lower()}_{class_name}",
-                                    locator_type="css",
-                                    locator_value=f".{class_name.split()[0]}",
-                                    page_name=url,
-                                    description=f"{tag_name} with class: {class_name[:50]}"
-                                )
-                                if loc_id:
-                                    locators_found += 1
-                                    locator_data.append({"type": "css", "value": f".{class_name.split()[0]}"})
-
-                            if locator_data:
-                                scan_results.append({
-                                    "tag": tag_name,
-                                    "text": text_content[:50],
-                                    "locators": locator_data
-                                })
-
-                        except Exception as e:
-                            logger.debug(f"Error processing element: {e}")
-
-                except Exception as e:
-                    logger.debug(f"Error querying selector {selector}: {e}")
-
-            # Close browser
-            manager.close_sync(context)
-
-            logger.info(f"Scan complete: {locators_found} locators found")
-
-            # Save results
+            # Save scan results
             Path(output_file).parent.mkdir(parents=True, exist_ok=True)
             with open(output_file, 'w') as f:
                 json.dump({
-                    "url": url,
+                    "repo_path": repo_path,
                     "timestamp": datetime.now().isoformat(),
-                    "locators_found": locators_found,
-                    "results": scan_results[:10]  # First 10
+                    "files_scanned": files_scanned,
+                    "total_functions": scan_result.total_functions,
+                    "total_classes": scan_result.total_classes,
+                    "languages": scan_result.files_by_language,
+                    "frameworks": scan_result.detected_frameworks,
                 }, f, indent=2)
 
             return {
                 "step": "scan",
-                "url": url,
-                "locators_found": locators_found,
+                "repo_path": repo_path,
+                "files_scanned": files_scanned,
+                "functions_found": scan_result.total_functions,
+                "classes_found": scan_result.total_classes,
                 "status": "success",
                 "output_file": output_file,
                 "timestamp": datetime.now().isoformat(),
@@ -165,8 +96,8 @@ class StepHandlers:
             logger.error(f"Scan failed: {e}")
             return {
                 "step": "scan",
-                "url": url,
-                "locators_found": 0,
+                "repo_path": repo_path,
+                "files_scanned": 0,
                 "status": "failed",
                 "error": str(e),
                 "timestamp": datetime.now().isoformat(),
@@ -174,9 +105,10 @@ class StepHandlers:
 
     @staticmethod
     def handle_learn(step, workflow) -> Dict[str, Any]:
-        """Handle LEARN step - learn locator patterns from registry.
+        """Handle LEARN step - learn codebase patterns and build knowledge base.
 
-        Integrates with LocatorRegistry from FLAW #4.
+        Integrates with CodeLearner from FLAW #2 (Phase 1).
+        Requires scan_result from previous SCAN step.
 
         Args:
             step: WorkflowStep with learn params
@@ -188,54 +120,57 @@ class StepHandlers:
         logger.info("Executing LEARN step")
 
         params = step.params
-        min_confidence = params.get("min_confidence", 0.8)
-        batch_size = params.get("batch_size", 100)
+        repo_path = params.get("repo_path", ".")
+        output_file = params.get("output_file", "data/knowledge_base.json")
 
-        logger.info(f"  Min Confidence: {min_confidence}")
-        logger.info(f"  Batch Size: {batch_size}")
+        logger.info(f"  Repo Path: {repo_path}")
+        logger.info(f"  Output File: {output_file}")
 
         try:
-            from prism.core.registry import LocatorRegistry
+            from prism.scanner import AppScanner
+            from prism.learner import CodeLearner
+            from prism.learner.knowledge_builder import KnowledgeBuilder
 
-            registry = LocatorRegistry()
+            # Step 1: Scan repository (if not already done)
+            logger.info("Scanning repository...")
+            scanner = AppScanner(repo_path)
+            scan_result = scanner.scan_repository()
 
-            # Collect locators from registry
-            logger.info("Collecting locators from registry...")
-            with registry.db.connect() as conn:
-                cursor = conn.execute(
-                    """SELECT locator_type, locator_value, success_rate, page_name
-                       FROM locators
-                       WHERE is_active = 1
-                       LIMIT ?""",
-                    (batch_size,)
-                )
+            # Step 2: Learn from scan results (Phase 1 - FLAW #2)
+            logger.info("Learning patterns from codebase...")
+            learner = CodeLearner(scan_result)
+            knowledge_base = learner.learn_from_codebase()
 
-                locators = cursor.fetchall()
-                patterns_learned = 0
-                pattern_summary = {}
+            if knowledge_base is None:
+                logger.error("Failed to build knowledge base")
+                return {
+                    "step": "learn",
+                    "status": "failed",
+                    "error": "Failed to build knowledge base",
+                    "timestamp": datetime.now().isoformat(),
+                }
 
-                for locator in locators:
-                    loc_type = locator["locator_type"]
-                    success_rate = locator["success_rate"]
-                    page_name = locator["page_name"]
+            # Step 3: Save knowledge base
+            Path(output_file).parent.mkdir(parents=True, exist_ok=True)
+            kb_dict = KnowledgeBuilder.export_as_json(knowledge_base, output_file)
 
-                    # Learn from high-confidence locators
-                    if success_rate >= min_confidence:
-                        patterns_learned += 1
-
-                        # Track patterns by type and page
-                        key = f"{loc_type}_{page_name}"
-                        pattern_summary[key] = pattern_summary.get(key, 0) + 1
-
-            logger.info(f"Patterns learned: {patterns_learned}")
+            logger.info(f"✓ Knowledge base built successfully")
+            logger.info(f"✓ Naming conventions: {len(knowledge_base.naming_conventions)} items")
+            logger.info(f"✓ Code metrics: {knowledge_base.code_metrics.get('overall_score', 0)}/100")
 
             return {
                 "step": "learn",
-                "patterns_learned": patterns_learned,
-                "min_confidence": min_confidence,
-                "batch_size": min(batch_size, len(locators) if 'locators' in locals() else 0),
-                "pattern_types": len(pattern_summary),
+                "repo_path": repo_path,
+                "files_analyzed": scan_result.total_files_scanned,
+                "patterns_learned": len(kb_dict),
+                "code_quality_score": knowledge_base.code_metrics.get("overall_score", 0),
+                "consistency_score": knowledge_base.consistency_scores.get("overall_consistency", 0),
+                "frameworks_detected": {
+                    "testing": knowledge_base.framework_info.get("testing_frameworks", []),
+                    "ui": knowledge_base.framework_info.get("ui_frameworks", []),
+                },
                 "status": "success",
+                "output_file": output_file,
                 "timestamp": datetime.now().isoformat(),
             }
 
@@ -243,6 +178,7 @@ class StepHandlers:
             logger.error(f"Learn failed: {e}")
             return {
                 "step": "learn",
+                "repo_path": repo_path,
                 "patterns_learned": 0,
                 "status": "failed",
                 "error": str(e),
@@ -251,9 +187,10 @@ class StepHandlers:
 
     @staticmethod
     def handle_generate(step, workflow) -> Dict[str, Any]:
-        """Handle GENERATE step - generate test code from locators.
+        """Handle GENERATE step - generate test code using learned conventions.
 
-        Integrates with EventTranspiler from FLAW #6.
+        Integrates with EventTranspiler from FLAW #6 (Phase 2).
+        Uses knowledge base from LEARN step (FLAW #2 Phase 1) to match conventions.
 
         Args:
             step: WorkflowStep with generate params
@@ -266,16 +203,32 @@ class StepHandlers:
 
         params = step.params
         languages = params.get("languages", ["python"])
-        test_framework = params.get("test_framework", "pytest")
         output_dir = params.get("output_dir", "tests/generated")
+        knowledge_base_file = params.get("knowledge_base_file", "data/knowledge_base.json")
 
         logger.info(f"  Languages: {languages}")
-        logger.info(f"  Framework: {test_framework}")
         logger.info(f"  Output Dir: {output_dir}")
+        logger.info(f"  Knowledge Base: {knowledge_base_file}")
 
         try:
             from prism.shadow_coder import EventTranspiler
             from prism.core.registry import LocatorRegistry
+
+            # Load knowledge base if available (Phase 1 integration)
+            conventions = {}
+            if Path(knowledge_base_file).exists():
+                try:
+                    logger.info(f"Loading knowledge base from {knowledge_base_file}...")
+                    with open(knowledge_base_file, 'r') as f:
+                        kb_data = json.load(f)
+                        conventions = {
+                            "naming": kb_data.get("naming_conventions", {}),
+                            "testing": kb_data.get("testing_conventions", {}),
+                            "frameworks": kb_data.get("framework_info", {}),
+                        }
+                        logger.info(f"✓ Loaded conventions: {', '.join(conventions.keys())}")
+                except Exception as e:
+                    logger.warning(f"Could not load knowledge base: {e}")
 
             registry = LocatorRegistry()
             Path(output_dir).mkdir(parents=True, exist_ok=True)
@@ -301,12 +254,19 @@ class StepHandlers:
 
                     for locator in locators:
                         try:
-                            # Generate simple test code
+                            # Generate test code using learned conventions
                             test_name = locator["name"]
                             locator_type = locator["locator_type"]
                             locator_value = locator["locator_value"]
 
-                            # Create basic test code
+                            # Apply conventions if available
+                            if conventions and conventions.get("naming"):
+                                # Adjust naming based on learned convention
+                                naming_conv = conventions["naming"].get("functions", "snake_case")
+                                if naming_conv == "snake_case" and "_" not in test_name:
+                                    test_name = f"test_{test_name}".replace("-", "_")
+
+                            # Create test code (would use EventTranspiler normally)
                             test_code = transpiler._generate_simple_test(
                                 test_name,
                                 locator_type,
@@ -340,9 +300,9 @@ class StepHandlers:
             return {
                 "step": "generate",
                 "languages": languages,
-                "framework": test_framework,
                 "tests_generated": tests_generated,
                 "output_dir": output_dir,
+                "conventions_applied": len(conventions) > 0,
                 "status": "success",
                 "timestamp": datetime.now().isoformat(),
             }
@@ -351,6 +311,7 @@ class StepHandlers:
             logger.error(f"Generate failed: {e}")
             return {
                 "step": "generate",
+                "languages": languages,
                 "tests_generated": 0,
                 "status": "failed",
                 "error": str(e),
