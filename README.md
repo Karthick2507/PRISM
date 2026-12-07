@@ -476,7 +476,176 @@ steps:
     depends_on:
       - other_step
 ```
+---
 
+## 🌐 API Shadow Coding (Phase 2 Enhancement)
+
+### Beyond UI Testing: Full-Stack Automation
+
+PRISM is evolving to capture not just UI interactions, but also the underlying API calls, enabling comprehensive full-stack test generation.
+
+#### The Vision
+While users interact with the UI, PRISM intercepts the network layer to capture API requests/responses. This dual recording generates tests at every layer:
+
+```
+User clicks "Create User" button
+        ↓
+    ┌───┴────┐
+    ↓        ↓
+   UI      API
+(Playwright) (HTTP Interceptor)
+    ↓        ↓
+  Button → POST /api/users
+  Click    {"name":"John"}
+    ↓        ↓
+  Result ← 201 Created
+    ↓        ↓
+    └───┬────┘
+        ↓
+   Generate Tests
+   ├─ UI Test (page objects, locators)
+   ├─ API Test (client, requests, models)
+   └─ Integration Test (UI ↔ API verification)
+```
+
+### 7 New FLAW Components
+
+| # | Name | Purpose | Code |
+|---|------|---------|------|
+| **3** | **API Scanner** | Discover API endpoints in codebase | ~800 lines |
+| **4** | **API Pattern Extractor** | Extract API conventions (naming, format, auth) | ~600 lines |
+| **11** | **Network Interceptor** | Capture HTTP calls during shadow coding | ~700 lines |
+| **12** | **Correlation Engine** | Link UI actions to API calls | ~500 lines |
+| **13** | **API Test Generator** | Generate API client & tests (Python/TS/Java) | ~1000 lines |
+| **14** | **API Models Generator** | Generate type-safe request/response models | ~400 lines |
+| **15** | **Hybrid Test Generator** | Create unified UI + API integration tests | ~800 lines |
+
+**Total**: ~5,800 lines of new functionality
+
+#### How It Works
+
+**Step 1: Scan API Code**
+```bash
+FLAW #3 discovers:
+├─ POST /api/users
+├─ GET /api/users/{id}
+├─ PUT /api/users/{id}
+└─ DELETE /api/users/{id}
+```
+
+**Step 2: Extract Conventions**
+```bash
+FLAW #4 learns:
+├─ Request format: JSON
+├─ Response wrapper: { data: {...} }
+├─ Parameter naming: snake_case
+├─ Authentication: Bearer token
+└─ Pagination: limit/offset
+```
+
+**Step 3: Record Dual Interactions**
+```bash
+During shadow coding session:
+├─ FLAW #11 captures HTTP traffic
+│  ├─ Request: POST /api/users with body
+│  └─ Response: 201 Created with data
+│
+└─ Playwright records UI actions
+   ├─ Click "Create User" button
+   └─ See success message
+```
+
+**Step 4: Correlate UI ↔ API**
+```bash
+FLAW #12 links:
+├─ UI action: "Click Create button" at T=0s
+├─ API call: "POST /api/users" at T=0.15s
+└─ Confidence: 95% (timing + pattern match)
+```
+
+**Step 5: Generate Tests**
+```bash
+FLAW #13, #14, #15 produce:
+├─ api_client.py (HTTP client wrapper)
+├─ api_models.py (Pydantic/TypeScript models)
+├─ test_api.py (API unit tests)
+└─ test_integration.py (UI + API integration tests)
+```
+
+#### Generated Test Example
+
+From one shadow session, PRISM generates:
+
+```python
+# API Client (auto-generated)
+class UserAPIClient(BaseAPIClient):
+    def create_user(self, name: str, email: str) -> User:
+        return self.post("/users", {"name": name, "email": email})
+
+# Response Model (auto-generated)
+class User(BaseModel):
+    id: int
+    name: str
+    email: str
+    created_at: datetime
+
+# Integration Test (auto-generated)
+def test_create_user_integration():
+    page = create_page()
+    
+    with mock_api():
+        # UI action
+        page.click("[data-testid='create-btn']")
+        
+        # Verify API call
+        assert api_client.post.called_with("/api/users")
+        
+        # Verify UI update
+        assert page.is_visible("[data-testid='user-john']")
+```
+
+#### Technical Approach
+
+**Network Interception Methods**:
+- **DevTools** (Primary): Use Playwright's native network event listeners
+- **Proxy** (Fallback): mitmproxy for edge cases
+- **Hybrid**: Combine both for reliability
+
+**Correlation Algorithm**:
+1. Find API calls within 5 seconds of UI action
+2. Group calls by timing (< 500ms apart = same event)
+3. Match by content (does API call contain UI input?)
+4. Calculate confidence (0.0-1.0 based on timing + pattern match)
+
+**Output Generation**:
+- **Python**: requests, httpx clients
+- **TypeScript**: axios, fetch clients
+- **Java**: RestTemplate, Retrofit
+- **C#**: HttpClient, RestSharp
+
+#### Key Benefits
+
+✅ **Full-Stack Coverage**: Test UI + API in one session  
+✅ **Type Safety**: Auto-generated models for all responses  
+✅ **Integration Verification**: Prove UI triggers correct API calls  
+✅ **Mock Generation**: Auto-create mocks from real session  
+✅ **Multi-Layer**: UI test + API test + integration test  
+✅ **Multi-Language**: Support Python, TypeScript, Java, C#  
+✅ **Sensitive Data**: Auto-mask tokens, passwords, PII  
+
+#### Implementation Status
+
+- 🟢 **Architecture**: Designed & documented
+- 🟡 **Phase 1**: Foundation (Weeks 1-2)
+- 🟡 **Phase 2**: Analysis (Weeks 3-4)
+- 🟡 **Phase 3**: Code Generation (Weeks 5-6)
+- ⚫ **Phase 4-5**: Integration & Polish (Weeks 7+)
+
+#### Learn More
+
+For detailed technical specifications including algorithms, code examples, and data structures, see **[FLAW_COMPONENTS_DETAILED.md](FLAW_COMPONENTS_DETAILED.md)** in the documentation.
+
+---
 
 ## 🔌 Plugin Setup
 
