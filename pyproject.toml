@@ -41,6 +41,7 @@ dependencies = [
 
 [project.scripts]
 prism = "prism.cli.main:main"
+prism-karate = "prism.plugins.karate_bridge:main"
 
 [project.urls]
 Documentation = "https://github.com/karthick2507/prism"
