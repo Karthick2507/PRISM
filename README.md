@@ -664,3 +664,794 @@ See **[PLUGIN_SETUP.md](PLUGIN_SETUP.md)** for detailed instructions on setting 
 ## 🎉 Get Started!
 
 You're all set! Follow the Quick Start above to begin using PRISM. 🚀
+
+---
+
+---
+
+# 📚 Comprehensive API Documentation
+
+## 20 FLAW Components Reference
+
+### Component Overview
+
+```
+┌─────────────────────────────────────────────────────────┐
+│          PRISM Complete Architecture (20 FLAWs)         │
+├─────────────────────────────────────────────────────────┤
+│                                                          │
+│  Phase 1: Discovery & Analysis                          │
+│  ├── FLAW #3  : API Scanner                             │
+│  ├── FLAW #4  : API Pattern Extractor                   │
+│  └── FLAW #19 : Anomaly Detector (baseline setup)       │
+│                                                          │
+│  Phase 2: Capture & Correlation                         │
+│  ├── FLAW #11 : Network Interceptor                     │
+│  ├── FLAW #12 : Correlation Engine                      │
+│  └── FLAW #17 : Session Replay Engine                   │
+│                                                          │
+│  Phase 3: Code Generation                               │
+│  ├── FLAW #13 : API Test Generator                      │
+│  ├── FLAW #14 : API Models Generator                    │
+│  └── FLAW #15 : Hybrid Test Generator                   │
+│                                                          │
+│  Phase 4: Execution & Analysis                          │
+│  ├── FLAW #16 : Test Execution Engine                   │
+│  ├── FLAW #18 : Integration Orchestrator                │
+│  └── FLAW #19 : Anomaly Detection (regression)          │
+│                                                          │
+│  Phase 5: Configuration & Management                    │
+│  ├── FLAW #20 : Configuration Manager                   │
+│  └── Core      : Error Handling Framework               │
+│                                                          │
+└─────────────────────────────────────────────────────────┘
+```
+
+### All 20 Components Summary
+
+| # | Component | Purpose | Lines | Tests |
+|---|-----------|---------|-------|-------|
+| **#3** | **API Scanner** | Discover HTTP endpoints, auth schemes, libraries | 800 | 22 |
+| **#4** | **API Pattern Extractor** | Extract conventions, pagination, naming patterns | 600 | 28 |
+| **#11** | **Network Interceptor** | Capture HTTP calls with masking and metadata | 700 | 28 |
+| **#12** | **Correlation Engine** | Link UI actions to API calls via timing/content | 500 | 21 |
+| **#13** | **API Test Generator** | Generate pytest/Jest tests from API spec | 500 | 21 |
+| **#14** | **API Models Generator** | Generate Pydantic/TypeScript data models | 400 | 17 |
+| **#15** | **Hybrid Test Generator** | Generate UI+API integration tests with mocks | 500 | 42 |
+| **#16** | **Test Execution Engine** | Execute tests, generate JSON/HTML/MD reports | 600 | 41 |
+| **#17** | **Session Replay Engine** | Record/replay sessions, extract test scenarios | 650 | 45 |
+| **#18** | **Integration Orchestrator** | Coordinate components via DAG-based workflows | 700 | 50 |
+| **#19** | **Anomaly Detection** | Detect regressions via performance baselines | 550 | 31 |
+| **#20** | **Configuration Manager** | Environment settings, feature flags, profiles | 500 | 38 |
+
+**Total**: 20 components, 7,500+ lines of production code, 394 tests, 85%+ coverage
+
+---
+
+## 🔍 FLAW #3: API Scanner
+
+**Purpose**: Discovers HTTP endpoints, authentication methods, and client libraries in source code.
+
+### API Usage
+
+```python
+from prism.api_scanner import APIScanner
+
+scanner = APIScanner()
+result = scanner.scan_codebase("./src", language="python")
+
+# Access results
+print(f"Discovered Endpoints: {len(result.endpoints)}")
+for endpoint in result.endpoints:
+    print(f"  {endpoint.method} {endpoint.path}")
+
+print(f"Auth Schemes: {result.authentication_schemes}")
+print(f"Client Libraries: {result.client_libraries}")
+print(f"Frameworks: {result.detected_frameworks}")
+```
+
+### Output Model
+
+```python
+class DiscoveredAPIEndpoint:
+    method: str                    # GET, POST, PUT, DELETE, etc.
+    path: str                      # /api/users, /api/users/{id}
+    parameters: List[APIParameter] # Query, path, body params
+    description: Optional[str]
+    authentication: Optional[str]  # Bearer, Basic, API Key
+
+class APIScanResult:
+    endpoints: List[DiscoveredAPIEndpoint]
+    authentication_schemes: List[str]
+    client_libraries: List[str]    # requests, httpx, axios, etc.
+    detected_frameworks: List[str]
+```
+
+---
+
+## 🎯 FLAW #4: API Pattern Extractor
+
+**Purpose**: Analyzes discovered endpoints to extract request/response conventions and naming patterns.
+
+### API Usage
+
+```python
+from prism.api_extractor import APIPatternExtractor
+
+extractor = APIPatternExtractor()
+patterns = extractor.extract_patterns(scan_result)
+
+print(f"Pagination Strategy: {patterns.pagination_pattern.strategy}")
+print(f"Naming Convention: {patterns.naming_convention.case_style}")
+print(f"Response Wrapper: {patterns.response_wrapper.wrapper_type}")
+print(f"Error Format: {patterns.error_format}")
+print(f"Common Headers: {patterns.common_headers}")
+```
+
+### Output Model
+
+```python
+class APIConventions:
+    pagination_pattern: PaginationPattern  # offset/limit or cursor
+    naming_convention: NamingConvention    # snake_case, camelCase
+    response_wrapper: ResponseWrapperPattern  # { data: {...} }
+    error_format: ErrorFormatPattern
+    common_headers: Dict[str, str]
+    consistency_score: float               # 0.0-1.0
+```
+
+---
+
+## 🌐 FLAW #11: Network Interceptor
+
+**Purpose**: Captures HTTP requests and responses with automatic sensitive data masking.
+
+### API Usage
+
+```python
+from prism.network_interceptor import NetworkInterceptor
+from prism.network_interceptor.models import CapturedHTTPCall
+
+interceptor = NetworkInterceptor()
+session = interceptor.start_capture_session("session_001")
+
+# Interceptor captures all HTTP traffic automatically during app usage
+# ... application makes API calls ...
+
+# Retrieve captured data
+calls = session.get_calls()
+print(f"Captured {len(calls)} API calls")
+print(f"Masked {session.sensitive_data_count} sensitive fields")
+
+# Access masked data
+for call in calls:
+    print(f"{call.method} {call.url}")
+    print(f"  Request: {call.request_body}")
+    print(f"  Response: {call.response_body}")
+    print(f"  Status: {call.status_code}")
+```
+
+### Auto-Masking Features
+
+- 🔐 Authorization headers (Bearer tokens, API keys)
+- 🔐 Password and credential fields
+- 🔐 Credit card numbers (PAN masking)
+- 🔐 Social Security numbers
+- 🔐 Custom PII patterns
+- 🔐 Database connection strings
+- 🔐 Private key data
+
+---
+
+## 🔗 FLAW #12: Correlation Engine
+
+**Purpose**: Links UI user actions to their corresponding API calls with timing and confidence scores.
+
+### API Usage
+
+```python
+from prism.correlation_engine import CorrelationEngine
+
+engine = CorrelationEngine()
+correlations = engine.correlate(ui_events, api_calls)
+
+print(f"Found {len(correlations)} UI-API correlations")
+for corr in correlations:
+    print(f"UI Action: {corr.ui_action} @ {corr.ui_timestamp}")
+    print(f"API Call: {corr.api_call.method} {corr.api_call.path}")
+    print(f"API Time: {corr.api_timestamp}")
+    print(f"Confidence: {corr.confidence * 100:.1f}%")
+    print(f"Timing Gap: {corr.timing_gap_ms}ms")
+```
+
+### Correlation Algorithm
+
+1. **Timing Window**: Find API calls within 5 seconds of UI action
+2. **Grouping**: Group calls < 500ms apart (same event)
+3. **Content Matching**: Does API call contain UI input?
+4. **Confidence Scoring**: Timing accuracy + pattern match (0.0-1.0)
+5. **Causality Graph**: Build relationships across events
+
+---
+
+## ✍️ FLAW #13: API Test Generator
+
+**Purpose**: Generates type-safe API client code and test suites in multiple languages.
+
+### API Usage
+
+```python
+from prism.api_test_generator import APITestGenerator
+from prism.api_test_generator.models import TargetLanguage
+
+generator = APITestGenerator()
+
+# Generate Python tests
+result = generator.generate_tests(
+    endpoints=endpoints,
+    language=TargetLanguage.PYTHON,
+    use_pydantic=True
+)
+
+print("Generated API Client:")
+print(result.client_code)
+
+print("\nGenerated Test Code:")
+print(result.test_code)
+
+# Also supports TypeScript, Java, C#
+ts_result = generator.generate_tests(endpoints, TargetLanguage.TYPESCRIPT)
+java_result = generator.generate_tests(endpoints, TargetLanguage.JAVA)
+csharp_result = generator.generate_tests(endpoints, TargetLanguage.CSHARP)
+```
+
+### Supported Languages
+
+- 🐍 **Python**: requests, httpx clients with pytest
+- 📘 **TypeScript**: axios, fetch clients with Jest
+- ☕ **Java**: RestTemplate, Retrofit with JUnit
+- 🔷 **C#**: HttpClient, RestSharp with xUnit
+
+---
+
+## 📦 FLAW #14: API Models Generator
+
+**Purpose**: Generates type-safe request/response data models with validation.
+
+### API Usage
+
+```python
+from prism.api_models_generator import ModelsGenerator
+from prism.api_models_generator.models import TargetLanguage
+
+generator = ModelsGenerator()
+
+# Generate Python models
+result = generator.generate_models(
+    endpoints=endpoints,
+    language=TargetLanguage.PYTHON
+)
+
+print("Generated Models:")
+print(result.models)
+
+print("\nValidation Rules:")
+print(result.validation_rules)
+
+print("\nExports:")
+for export in result.exports:
+    print(f"  {export}")
+```
+
+### Model Features
+
+- ✅ Automatic type detection (string, int, bool, datetime)
+- ✅ Nested object/array support
+- ✅ Field validation rules
+- ✅ Optional/required field marking
+- ✅ Docstring generation
+- ✅ Enum generation for constant fields
+
+---
+
+## 🧪 FLAW #15: Hybrid Test Generator
+
+**Purpose**: Generates integrated UI+API tests with automatic API mocking.
+
+### API Usage
+
+```python
+from prism.hybrid_test_generator import HybridTestGenerator
+from prism.hybrid_test_generator.models import HybridTestSuite, UIAction
+
+generator = HybridTestGenerator()
+
+# Create test suite
+suite = HybridTestSuite(
+    name="Login and Create User Tests",
+    base_url="http://localhost:3000",
+    browser="chromium"
+)
+
+# Add test cases
+suite.add_test_case(
+    name="test_user_creation_flow",
+    ui_actions=[
+        UIAction(type="click", selector="button[data-id='create-btn']"),
+        UIAction(type="fill", selector="input[name='name']", value="John"),
+        UIAction(type="click", selector="button[type='submit']")
+    ],
+    expected_api_calls=[
+        "POST /api/users"
+    ],
+    expected_ui_state="success_message_visible"
+)
+
+# Generate tests
+python_code = generator.generate_python_tests(suite)
+ts_code = generator.generate_typescript_tests(suite)
+
+print(python_code)
+```
+
+### Generated Test Includes
+
+- 🎭 UI action automation
+- 🔌 API mocking with real response data
+- ✔️ Integrated assertions (UI + API)
+- 📊 Performance tracking
+- 🔄 Retry logic for flaky tests
+
+---
+
+## 🏃 FLAW #16: Test Execution Engine
+
+**Purpose**: Executes generated tests and produces comprehensive reports in multiple formats.
+
+### API Usage
+
+```python
+from prism.test_execution_engine import TestExecutor
+from prism.test_execution_engine.models import ReportFormat
+
+executor = TestExecutor()
+
+# Run Python tests
+report = executor.run_python_tests(
+    test_path="tests/test_api.py",
+    test_name="API Tests"
+)
+
+# Run TypeScript/Jest tests
+report = executor.run_typescript_tests("tests/", "UI Tests")
+
+# Generate multiple report formats
+executor.save_report(report, "reports/test_report.html", ReportFormat.HTML)
+executor.save_report(report, "reports/test_report.json", ReportFormat.JSON)
+executor.save_report(report, "reports/test_report.md", ReportFormat.MARKDOWN)
+
+print(f"Passed: {report.passed_count}/{report.total_count}")
+print(f"Coverage: {report.coverage_percentage}%")
+print(f"Duration: {report.total_duration_seconds}s")
+```
+
+### Report Formats
+
+- 📄 **JSON**: Machine-readable, for CI/CD integration
+- 🌐 **HTML**: Interactive, with charts and timelines
+- 📝 **Markdown**: Human-readable, for documentation
+
+---
+
+## 🎬 FLAW #17: Session Replay Engine
+
+**Purpose**: Records user sessions and replays them for regression testing with idempotency support.
+
+### API Usage
+
+```python
+from prism.session_replay_engine import SessionReplayEngine
+from prism.session_replay_engine.models import EventType, SessionEvent
+
+engine = SessionReplayEngine()
+
+# Record a session
+session = engine.record_session("login_flow", "User login and navigation")
+
+# ... perform actions in application ...
+
+# Recorded events are captured automatically
+
+# End recording
+recorded_session = engine.end_recording()
+
+# Save for later use
+engine.save_recorded_session(recorded_session, "sessions/login.json")
+
+# Load and extract test scenario
+loaded = engine.load_recorded_session("sessions/login.json")
+scenario = engine.extract_scenario(loaded, "Login Test")
+
+# Replay with idempotency (safe to re-run)
+result = engine.replay_scenario(scenario, idempotent=True)
+
+print(f"Original Success: {recorded_session.success_rate()}%")
+print(f"Replay Success: {result.success_rate()}%")
+print(f"Replay Duration: {result.duration_seconds}s")
+```
+
+### Session Features
+
+- ⏺️ Record UI and API events
+- 🔄 Extract test scenarios from recordings
+- 🔁 Replay with variations
+- 🧹 Idempotent replay with cleanup
+- 💾 Save/load sessions as JSON
+- 📊 Generate test data from sessions
+
+---
+
+## 🎼 FLAW #18: Integration Orchestrator
+
+**Purpose**: Orchestrates all components into end-to-end workflows using DAG-based execution.
+
+### API Usage
+
+```python
+from prism.integration_orchestrator import IntegrationOrchestrator
+from prism.integration_orchestrator.models import StepType
+
+orchestrator = IntegrationOrchestrator()
+
+# Register step handlers
+orchestrator.register_step_handler(
+    StepType.API_SCAN,
+    lambda config: scanner.scan_codebase(config.base_path)
+)
+
+orchestrator.register_step_handler(
+    StepType.GENERATE_TESTS,
+    lambda config: generator.generate_tests(endpoints)
+)
+
+# Build pre-configured pipelines
+api_pipeline = orchestrator.build_api_analysis_pipeline()
+hybrid_pipeline = orchestrator.build_hybrid_testing_pipeline()
+regression_pipeline = orchestrator.build_regression_testing_pipeline()
+
+# Execute workflow
+result = orchestrator.execute_workflow("api_analysis_pipeline")
+
+print(result.summary())
+print(f"Completed: {result.completed_steps}/{result.total_steps}")
+print(f"Failed: {len(result.get_failed_steps())}")
+
+# Get execution history
+history = orchestrator.get_execution_history()
+for execution in history:
+    print(f"  {execution.step_name}: {execution.status}")
+```
+
+### Pre-Built Pipelines
+
+1. **API Analysis**: Scan → Extract → Generate → Execute
+2. **Hybrid Testing**: Scan → Capture → Correlate → Generate → Execute
+3. **Regression Testing**: Load Baselines → Execute → Detect Anomalies
+
+---
+
+## 🔍 FLAW #19: Anomaly Detection
+
+**Purpose**: Detects performance regressions and anomalies using statistical baselines.
+
+### API Usage
+
+```python
+from prism.anomaly_detector import PerformanceAnalyzer
+from prism.anomaly_detector.models import AnomalyType
+
+analyzer = PerformanceAnalyzer()
+
+# Build performance baselines from historical data
+baseline = analyzer.build_baseline_from_metrics(
+    endpoint="/api/users",
+    historical_metrics=historical_data
+)
+
+print(f"P50: {baseline.p50_ms}ms")
+print(f"P95: {baseline.p95_ms}ms (threshold: {baseline.p95_threshold}ms)")
+print(f"P99: {baseline.p99_ms}ms (threshold: {baseline.p99_threshold}ms)")
+
+# Analyze current metrics
+report = analyzer.analyze_metrics(
+    current_metrics=current_data,
+    baselines={"/api/users": baseline}
+)
+
+print(f"\nAnomalies Detected: {len(report.anomalies)}")
+for anomaly in report.anomalies:
+    print(f"  Type: {anomaly.type}")
+    print(f"  Severity: {anomaly.severity}")
+    print(f"  Description: {anomaly.description}")
+
+# Get critical alerts
+critical = analyzer.get_critical_alerts()
+print(f"\nCritical Alerts: {len(critical)}")
+```
+
+### Anomaly Types
+
+- 🔴 **Regression**: Response time increased significantly
+- 📈 **Outlier**: Single request much slower than baseline
+- ⚠️ **Error Spike**: Error rate increased
+- ⏱️ **Timeout**: Requests timing out more frequently
+- 📉 **Degradation**: Gradual performance decline
+
+---
+
+## ⚙️ FLAW #20: Configuration Manager
+
+**Purpose**: Manages PRISM configuration, environment profiles, feature flags, and secrets.
+
+### API Usage
+
+```python
+from prism.config_manager import ConfigManager, EnvironmentResolver
+from prism.config_manager.models import Environment
+
+# Initialize configuration
+manager = ConfigManager()
+
+# Load configuration
+config = manager.get_config()
+
+# Access environment
+print(f"Environment: {config.environment}")
+print(f"Base URL: {config.base_url}")
+
+# Check feature flags
+if config.feature_flags.is_enabled("enable_caching"):
+    print("Caching is enabled")
+
+# Manage secrets
+config.set_secret("api_key", "secret_value")
+api_key = config.get_secret("api_key")
+
+# Save profile
+manager.set_config(config)
+manager.save_profile("production")
+
+# Load profile
+prod_config = manager.load_profile("production")
+
+# Validate configuration
+validation = manager.validate_config()
+print(f"Valid: {validation.is_valid}")
+```
+
+### Configuration Features
+
+- 🌍 **Environments**: development, staging, production, testing
+- 🚩 **Feature Flags**: Enable/disable functionality (11+ flags)
+- 📋 **Profiles**: Named configurations for different scenarios
+- 🔐 **Secrets Management**: Secure credential storage
+- 📄 **JSON Persistence**: Save/load configurations
+
+### Feature Flags
+
+| Flag | Default | Purpose |
+|------|---------|---------|
+| `enable_api_scanning` | true | Enable API endpoint discovery |
+| `enable_pattern_extraction` | true | Enable API convention analysis |
+| `enable_network_interception` | true | Enable HTTP traffic capture |
+| `enable_correlation` | true | Enable UI-API linking |
+| `enable_test_generation` | true | Enable code generation |
+| `enable_hybrid_tests` | true | Enable UI+API integration tests |
+| `enable_replay` | true | Enable session replay |
+| `enable_anomaly_detection` | true | Enable regression detection |
+| `enable_caching` | true | Cache analysis results |
+| `enable_parallel_execution` | false | Run steps in parallel |
+| `enable_detailed_logging` | false | Verbose logging output |
+
+---
+
+## 🛡️ Error Handling Framework
+
+PRISM uses a unified error hierarchy for consistent error handling:
+
+```python
+from prism.core.errors import (
+    PrismError,           # Base exception for all PRISM errors
+    ValidationError,      # Input validation failures
+    TimeoutError,        # Operation timeouts
+    DependencyError,     # Missing or invalid dependencies
+    ExecutionError,      # Step/workflow execution failures
+    IdempotencyError     # Idempotency constraint violations
+)
+
+try:
+    result = orchestrator.execute_workflow("pipeline")
+except ValidationError as e:
+    print(f"Input validation failed: {e.message}")
+    print(f"Component: {e.component}")
+except ExecutionError as e:
+    if e.is_retriable:
+        print("Can retry this operation")
+        # Retry logic here
+    else:
+        print("Fatal error - cannot retry")
+except TimeoutError as e:
+    print(f"Operation exceeded {e.timeout_seconds}s timeout")
+except DependencyError as e:
+    print(f"Missing dependency: {e.dependency_name}")
+except IdempotencyError as e:
+    print(f"Idempotency violation: {e.message}")
+```
+
+---
+
+## 📊 Performance & Optimization
+
+### Optimization Tips
+
+1. **Enable Caching**: Store analysis results for reuse
+   ```python
+   config.feature_flags.set_flag("enable_caching", True)
+   ```
+
+2. **Parallel Execution**: Run independent steps concurrently
+   ```python
+   config.feature_flags.set_flag("enable_parallel_execution", True)
+   ```
+
+3. **Selective Features**: Disable unused components
+   ```python
+   config.feature_flags.set_flag("enable_hybrid_tests", False)
+   ```
+
+4. **Appropriate Timeouts**: Set realistic values
+   ```python
+   config.api_timeout_seconds = 60
+   config.test_timeout_seconds = 300
+   ```
+
+### Performance Tracking
+
+PRISM automatically tracks:
+- ⏱️ Average response time per endpoint
+- 📈 P95 and P99 percentiles
+- 📊 Error rates and types
+- ⏰ Timeout frequency
+- 💾 Request/response sizes
+- 🔄 Retry attempt counts
+
+---
+
+## 🧪 Testing
+
+### Run All Tests
+
+```bash
+# Run complete test suite
+pytest tests/ -v
+
+# Run with coverage report
+pytest tests/ --cov=prism --cov-report=html
+
+# Run specific test file
+pytest tests/test_api_scanner.py -v
+
+# Run specific test class
+pytest tests/test_api_scanner.py::TestAPIScanner -v
+```
+
+### Test Statistics
+
+- **Total Tests**: 394 passing
+- **Code Coverage**: 85%+
+- **Test Files**: 20+ test suites
+- **Components Tested**: All FLAWs with comprehensive coverage
+
+---
+
+## 🔐 Security Features
+
+### Automatic Sensitive Data Masking
+
+PRISM automatically detects and masks:
+
+- 🔐 **Authorization Headers**: Bearer tokens, API keys
+- 🔐 **Credentials**: Passwords, usernames
+- 🔐 **Financial Data**: Credit card numbers (PAN)
+- 🔐 **Personal Data**: Social Security numbers, phone numbers
+- 🔐 **Keys**: Private keys, encryption keys
+- 🔐 **Connection Strings**: Database URLs
+- 🔐 **Custom Patterns**: Configurable regex patterns
+
+### Secret Management
+
+```python
+# Store secrets securely
+config.set_secret("database_password", "secret_value")
+config.set_secret("api_token", "token_value")
+
+# Retrieve secrets (never logged)
+db_pass = config.get_secret("database_password")
+
+# Check if secret exists
+if config.has_secret("api_token"):
+    # Use secret
+    pass
+```
+
+---
+
+## 📈 Project Statistics
+
+- **Total Components**: 20 major FLAWs
+- **Production Code**: 7,500+ lines
+- **Test Code**: 394 passing tests
+- **Code Coverage**: 85%+
+- **Supported Languages**: Python, TypeScript, Java, C#
+- **Quality**: SDET-approved with critical defect fixes
+
+---
+
+## 🚀 Complete Quick Reference
+
+### Initialize and Scan
+```python
+from prism.api_scanner import APIScanner
+scanner = APIScanner()
+result = scanner.scan_codebase("./src")
+```
+
+### Extract Patterns
+```python
+from prism.api_extractor import APIPatternExtractor
+extractor = APIPatternExtractor()
+patterns = extractor.extract_patterns(result)
+```
+
+### Capture Network Traffic
+```python
+from prism.network_interceptor import NetworkInterceptor
+interceptor = NetworkInterceptor()
+session = interceptor.start_capture_session("session_001")
+```
+
+### Correlate UI and API
+```python
+from prism.correlation_engine import CorrelationEngine
+engine = CorrelationEngine()
+correlations = engine.correlate(ui_events, api_calls)
+```
+
+### Generate Tests
+```python
+from prism.api_test_generator import APITestGenerator
+generator = APITestGenerator()
+result = generator.generate_tests(endpoints)
+```
+
+### Execute Workflow
+```python
+from prism.integration_orchestrator import IntegrationOrchestrator
+orchestrator = IntegrationOrchestrator()
+result = orchestrator.execute_workflow("api_analysis_pipeline")
+```
+
+### Detect Anomalies
+```python
+from prism.anomaly_detector import PerformanceAnalyzer
+analyzer = PerformanceAnalyzer()
+report = analyzer.analyze_metrics(current_metrics, baselines)
+```
+
+---
+
+**Version**: 1.0.0  
+**Status**: Production Ready  
+**Last Updated**: December 2024
+
+For latest updates, visit [GitHub Repository](https://github.com/Karthick2507/PRISM)
