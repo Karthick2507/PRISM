@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional
 from datetime import datetime
+from prism.core.errors import ValidationError
 
 
 class EventType(str, Enum):
@@ -122,6 +123,8 @@ class Scenario:
     created_from_session: Optional[str] = None
     created_at: datetime = field(default_factory=datetime.now)
     last_modified: datetime = field(default_factory=datetime.now)
+    requires_cleanup: bool = False
+    cleanup_actions: List[Dict[str, Any]] = field(default_factory=list)
 
     def add_event(self, event: SessionEvent) -> None:
         self.events.append(event)

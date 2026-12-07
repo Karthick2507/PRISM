@@ -1,4 +1,5 @@
 import time
+import signal
 from datetime import datetime
 from typing import Dict, List, Optional, Any, Callable
 from collections import defaultdict, deque
@@ -12,6 +13,11 @@ from .models import (
     WorkflowResult,
     WorkflowState,
     WorkflowStep,
+)
+from prism.core.errors import (
+    TimeoutError as PrismTimeoutError,
+    DependencyError,
+    ExecutionError,
 )
 
 
@@ -30,18 +36,31 @@ class StepExecutor:
             start_time=datetime.now(),
         )
 
+        def timeout_handler(signum, frame):
+            raise PrismTimeoutError("StepExecutor", "execute_step", step.timeout_seconds)
+
         try:
-            if step.handler:
-                output = step.handler(step.config)
-                result.output = output or {}
-            elif step.step_type in self.handlers:
-                handler = self.handlers[step.step_type]
-                result.output = handler(step.config) or {}
-            else:
-                result.output = {"message": f"No handler for {step.step_type.value}"}
+            signal.signal(signal.SIGALRM, timeout_handler)
+            signal.alarm(step.timeout_seconds)
 
-            result.status = WorkflowState.COMPLETED
+            try:
+                if step.handler:
+                    output = step.handler(step.config)
+                    result.output = output or {}
+                elif step.step_type in self.handlers:
+                    handler = self.handlers[step.step_type]
+                    result.output = handler(step.config) or {}
+                else:
+                    result.output = {"message": f"No handler for {step.step_type.value}"}
 
+                result.status = WorkflowState.COMPLETED
+
+            finally:
+                signal.alarm(0)
+
+        except PrismTimeoutError as e:
+            result.status = WorkflowState.TIMEOUT
+            result.error_message = str(e)
         except Exception as e:
             result.status = WorkflowState.FAILED
             result.error_message = str(e)
@@ -53,7 +72,21 @@ class StepExecutor:
 class DependencyResolver:
     def __init__(self, workflow: Workflow):
         self.workflow = workflow
+        self._validate_dependencies()
         self.graph = self._build_graph()
+
+    def _validate_dependencies(self) -> None:
+        """Validate that all dependencies reference existing steps"""
+        step_names = {step.name for step in self.workflow.steps}
+
+        for step in self.workflow.steps:
+            for dep in step.dependencies:
+                if dep not in step_names:
+                    raise DependencyError(
+                        "DependencyResolver",
+                        "__init__",
+                        f"Step '{step.name}' depends on non-existent step '{dep}'",
+                    )
 
     def _build_graph(self) -> Dict[str, List[str]]:
         graph = defaultdict(list)

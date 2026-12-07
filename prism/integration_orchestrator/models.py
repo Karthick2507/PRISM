@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional, Callable
 from datetime import datetime
+from prism.core.errors import ValidationError
 
 
 class StepType(str, Enum):
@@ -70,6 +71,14 @@ class WorkflowStep:
     description: str = ""
     handler: Optional[Callable] = None
 
+    def __post_init__(self):
+        if not self.name or not self.name.strip():
+            raise ValidationError("WorkflowStep", "__init__", "Step name cannot be empty")
+        if self.timeout_seconds <= 0:
+            raise ValidationError("WorkflowStep", "__init__", f"Timeout must be positive, got {self.timeout_seconds}")
+        if self.retry_count < 0:
+            raise ValidationError("WorkflowStep", "__init__", f"Retry count cannot be negative, got {self.retry_count}")
+
     def has_dependencies(self) -> bool:
         return len(self.dependencies) > 0
 
@@ -89,6 +98,14 @@ class PipelineConfig:
     continue_on_error: bool = False
     tags: List[str] = field(default_factory=list)
     metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self):
+        if not self.name or not self.name.strip():
+            raise ValidationError("PipelineConfig", "__init__", "Pipeline name cannot be empty")
+        if self.timeout_seconds <= 0:
+            raise ValidationError("PipelineConfig", "__init__", f"Timeout must be positive, got {self.timeout_seconds}")
+        if self.max_parallel_steps <= 0:
+            raise ValidationError("PipelineConfig", "__init__", f"Max parallel steps must be positive, got {self.max_parallel_steps}")
 
 
 @dataclass

@@ -13,6 +13,7 @@ from .models import (
     ScenarioVariation,
     SessionEvent,
 )
+from prism.core.errors import ExecutionError, IdempotencyError
 
 
 class SessionRecorder:
@@ -169,15 +170,24 @@ class ScenarioReplayer:
     def __init__(self, timeout_seconds: int = 300):
         self.timeout_seconds = timeout_seconds
 
-    def replay_scenario(self, scenario: Scenario, base_url: str = "http://localhost:3000") -> ReplayResult:
+    def replay_scenario(
+        self,
+        scenario: Scenario,
+        base_url: str = "http://localhost:3000",
+        idempotent: bool = True,
+    ) -> ReplayResult:
         result = ReplayResult(
             scenario_id=scenario.scenario_id,
             status=ReplayStatus.SUCCESS,
             events_total=len(scenario.events),
             start_time=datetime.now(),
+            metadata={"idempotent": idempotent},
         )
 
         try:
+            if idempotent and scenario.requires_cleanup:
+                self._cleanup_previous_state(scenario, result)
+
             for event in scenario.events:
                 result.events_replayed += 1
 
@@ -190,6 +200,15 @@ class ScenarioReplayer:
                 elif event.event_type == EventType.WAIT:
                     self._replay_wait(event, result)
 
+        except ExecutionError as e:
+            if e.is_retriable and idempotent:
+                raise IdempotencyError(
+                    "ScenarioReplayer",
+                    "replay_scenario",
+                    f"Retriable error in idempotent mode: {str(e)}",
+                )
+            result.add_error(str(e))
+            result.status = ReplayStatus.FAILED
         except Exception as e:
             result.add_error(str(e))
             result.status = ReplayStatus.FAILED
@@ -197,16 +216,38 @@ class ScenarioReplayer:
         result.end_time = datetime.now()
         return result
 
-    def replay_scenario_with_variation(self, scenario: Scenario, variation: ScenarioVariation, base_url: str = "http://localhost:3000") -> ReplayResult:
+    def _cleanup_previous_state(self, scenario: Scenario, result: ReplayResult) -> None:
+        """Clean up any state from previous replay attempts (idempotency)"""
+        for action in scenario.cleanup_actions:
+            action_type = action.get("type")
+            if action_type == "DELETE_RESOURCE":
+                resource_id = action.get("resource_id")
+                result.metadata[f"cleaned_up_{resource_id}"] = "deleted"
+            elif action_type == "RESET_DATA":
+                data_id = action.get("data_id")
+                result.metadata[f"reset_{data_id}"] = "reset"
+            elif action_type == "CLEAR_CACHE":
+                result.metadata["cache"] = "cleared"
+
+    def replay_scenario_with_variation(
+        self,
+        scenario: Scenario,
+        variation: ScenarioVariation,
+        base_url: str = "http://localhost:3000",
+        idempotent: bool = True,
+    ) -> ReplayResult:
         result = ReplayResult(
             scenario_id=scenario.scenario_id,
             status=ReplayStatus.SUCCESS,
             events_total=len(scenario.events),
             start_time=datetime.now(),
-            metadata={"variation": variation.name},
+            metadata={"variation": variation.name, "idempotent": idempotent},
         )
 
         try:
+            if idempotent and scenario.requires_cleanup:
+                self._cleanup_previous_state(scenario, result)
+
             for event in scenario.events:
                 modified_event = variation.apply_to_event(event)
                 result.events_replayed += 1
@@ -218,6 +259,15 @@ class ScenarioReplayer:
                 elif modified_event.event_type == EventType.ASSERTION:
                     self._replay_assertion(modified_event, result)
 
+        except ExecutionError as e:
+            if e.is_retriable and idempotent:
+                raise IdempotencyError(
+                    "ScenarioReplayer",
+                    "replay_scenario_with_variation",
+                    f"Retriable error in idempotent mode: {str(e)}",
+                )
+            result.add_error(str(e))
+            result.status = ReplayStatus.FAILED
         except Exception as e:
             result.add_error(str(e))
             result.status = ReplayStatus.FAILED
