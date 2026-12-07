@@ -669,6 +669,208 @@ You're all set! Follow the Quick Start above to begin using PRISM. 🚀
 
 ---
 
+# 🎬 Shadow Coding Deep Dive
+
+## What is Shadow Coding?
+
+**Shadow Coding** = Recording user interactions (UI + API) to automatically generate test code
+
+```
+User interacts with App
+       ↓
+PRISM records (shadows) everything
+       ↓
+Generates test code from recording
+```
+
+---
+
+## 🔧 Technologies PRISM Uses for Shadow Coding
+
+### **1. UI Shadow Coding (Playwright)**
+
+```
+Playwright Browser Automation
+├── Records: User clicks, typing, navigation
+├── Captures: Element locators (CSS, XPath, data-testid)
+├── Extracts: Page structure, element interactions
+└── Generates: Playwright code (can convert to any framework)
+
+What it records:
+✅ page.click("#login-btn")
+✅ page.fill("input[name='email']", "user@test.com")
+✅ page.type("input[name='password']", "password123")
+✅ page.waitForNavigation()
+✅ page.screenshot()
+```
+
+### **2. API Shadow Coding (Network Interceptor)**
+
+```
+Network Interception Layer
+├── Records: ALL HTTP calls during shadow session
+├── Captures: 
+│   ├── Method (GET, POST, PUT, DELETE)
+│   ├── URL and path
+│   ├── Request headers & body
+│   ├── Response status & body
+│   └── Timing (duration)
+├── Masks: Sensitive data (tokens, passwords, PII)
+└── Generates: API test code
+
+What it records:
+✅ POST /api/users
+   Request: {"email": "user@test.com", "password": "***"}
+   Response: 201 Created {"id": 123, "name": "John"}
+```
+
+### **3. UI-API Correlation**
+
+```
+Correlation Engine
+├── Links: UI actions to API calls
+├── Timeline: When did each happen
+├── Causality: Which UI action triggered which API call
+└── Confidence: How sure are we about the link
+
+Result:
+✅ Click "Login" → POST /api/auth
+✅ Type email → (no API call)
+✅ Type password → (no API call)
+✅ Click submit → POST /api/users
+✅ See "Welcome" → (UI update from API response)
+```
+
+---
+
+## 🎯 Complete Shadow Coding Flow
+
+### **Step 1: Start Recording**
+```bash
+prism record-ui --url http://localhost:3000
+# Browser opens at app URL
+```
+
+### **Step 2: User Interacts (PRISM Records)**
+```
+User performs actions:
+├── Click: Login button
+├── Type: email, password
+├── Click: Submit button
+└── See: Dashboard loaded
+
+PRISM captures:
+├── UI Events: clicks, typing, navigation
+├── API Events: HTTP calls during interaction
+└── Correlations: UI action → API call mappings
+```
+
+### **Step 3: Stop Recording**
+```bash
+prism end-recording
+# PRISM stops capture and processes
+```
+
+### **Step 4: Generate Code (Matches Your Style)**
+```bash
+prism generate-ui --framework playwright --output prism/results/
+prism generate-api --framework karate --output prism/results/
+
+# PRISM analyzes learned patterns and generates code
+```
+
+### **Step 5: Output Generated Test Code**
+```
+prism/results/
+├── ui/
+│   └── login_test.py (Playwright code)
+├── api/
+│   └── auth_api_test.feature (Karate code)
+└── sessions/
+    └── recording_data.json
+```
+
+---
+
+## 🔌 PRISM Components Used for Shadow Coding
+
+| Component | Technology | Purpose |
+|-----------|-----------|---------|
+| **UI Recording** | Playwright | Record browser interactions |
+| **API Capture** | Network Interceptor | Capture HTTP calls |
+| **Correlation** | Correlation Engine | Link UI ↔ API |
+| **Code Gen** | Test Generators | Generate test code |
+| **Pattern Learn** | Framework Scanner | Learn your code style |
+| **Session Mgmt** | Session Replay Engine | Save/load recordings |
+
+---
+
+## 📊 What Gets Generated
+
+**From ONE shadow session, you get:**
+
+### **Input**
+```
+User records 5 minutes of interaction
+(3 clicks, 2 form fills, 1 page load, 4 API calls)
+```
+
+### **Output**
+
+**1️⃣ UI Test Code (Playwright)**
+```python
+def test_login_flow():
+    page.goto("http://app.com")
+    page.click("#login-btn")
+    page.fill("input[name='email']", "user@test.com")
+    page.fill("input[name='password']", "pass123")
+    page.click("button:has-text('Login')")
+    assert page.is_visible("text=Dashboard")
+```
+
+**2️⃣ API Test Code (Karate)**
+```gherkin
+Scenario: User Authentication
+  When POST /api/auth
+    Request: {"email": "user@test.com", "password": "***"}
+  Then status 200
+    Response: {"token": "abc123", "user_id": 123}
+```
+
+---
+
+## ✅ Summary: Shadow Coding Stack
+
+```
+PRISM Shadow Coding Uses:
+
+Browser Layer:
+└── Playwright 🎭
+    └── Records UI interactions
+
+Network Layer:
+└── Network Interceptor 🌐
+    └── Records API calls
+
+Intelligence Layer:
+├── Correlation Engine 🔗
+│   └── Links UI ↔ API
+└── Framework Scanner 🎯
+    └── Learns your style
+
+Generation Layer:
+├── UI Test Generator 🎪
+│   └── Creates Playwright code
+└── API Test Generator 📋
+    └── Creates Karate/REST code
+
+Storage Layer:
+└── Session Replay 💾
+    └── Saves recordings
+```
+
+---
+
 # 📚 Comprehensive API Documentation
 
 ## 20 FLAW Components Reference
@@ -692,8 +894,7 @@ You're all set! Follow the Quick Start above to begin using PRISM. 🚀
 │                                                          │
 │  Phase 3: Code Generation                               │
 │  ├── FLAW #13 : API Test Generator                      │
-│  ├── FLAW #14 : API Models Generator                    │
-│  └── FLAW #15 : Hybrid Test Generator                   │
+│  └── FLAW #14 : API Models Generator                    │
 │                                                          │
 │  Phase 4: Execution & Analysis                          │
 │  ├── FLAW #16 : Test Execution Engine                   │
@@ -717,7 +918,6 @@ You're all set! Follow the Quick Start above to begin using PRISM. 🚀
 | **#12** | **Correlation Engine** | Link UI actions to API calls via timing/content | 500 | 21 |
 | **#13** | **API Test Generator** | Generate pytest/Jest tests from API spec | 500 | 21 |
 | **#14** | **API Models Generator** | Generate Pydantic/TypeScript data models | 400 | 17 |
-| **#15** | **Hybrid Test Generator** | Generate UI+API integration tests with mocks | 500 | 42 |
 | **#16** | **Test Execution Engine** | Execute tests, generate JSON/HTML/MD reports | 600 | 41 |
 | **#17** | **Session Replay Engine** | Record/replay sessions, extract test scenarios | 650 | 45 |
 | **#18** | **Integration Orchestrator** | Coordinate components via DAG-based workflows | 700 | 50 |
@@ -954,56 +1154,6 @@ for export in result.exports:
 
 ---
 
-## 🧪 FLAW #15: Hybrid Test Generator
-
-**Purpose**: Generates integrated UI+API tests with automatic API mocking.
-
-### API Usage
-
-```python
-from prism.hybrid_test_generator import HybridTestGenerator
-from prism.hybrid_test_generator.models import HybridTestSuite, UIAction
-
-generator = HybridTestGenerator()
-
-# Create test suite
-suite = HybridTestSuite(
-    name="Login and Create User Tests",
-    base_url="http://localhost:3000",
-    browser="chromium"
-)
-
-# Add test cases
-suite.add_test_case(
-    name="test_user_creation_flow",
-    ui_actions=[
-        UIAction(type="click", selector="button[data-id='create-btn']"),
-        UIAction(type="fill", selector="input[name='name']", value="John"),
-        UIAction(type="click", selector="button[type='submit']")
-    ],
-    expected_api_calls=[
-        "POST /api/users"
-    ],
-    expected_ui_state="success_message_visible"
-)
-
-# Generate tests
-python_code = generator.generate_python_tests(suite)
-ts_code = generator.generate_typescript_tests(suite)
-
-print(python_code)
-```
-
-### Generated Test Includes
-
-- 🎭 UI action automation
-- 🔌 API mocking with real response data
-- ✔️ Integrated assertions (UI + API)
-- 📊 Performance tracking
-- 🔄 Retry logic for flaky tests
-
----
-
 ## 🏃 FLAW #16: Test Execution Engine
 
 **Purpose**: Executes generated tests and produces comprehensive reports in multiple formats.
@@ -1116,7 +1266,6 @@ orchestrator.register_step_handler(
 
 # Build pre-configured pipelines
 api_pipeline = orchestrator.build_api_analysis_pipeline()
-hybrid_pipeline = orchestrator.build_hybrid_testing_pipeline()
 regression_pipeline = orchestrator.build_regression_testing_pipeline()
 
 # Execute workflow
@@ -1135,8 +1284,7 @@ for execution in history:
 ### Pre-Built Pipelines
 
 1. **API Analysis**: Scan → Extract → Generate → Execute
-2. **Hybrid Testing**: Scan → Capture → Correlate → Generate → Execute
-3. **Regression Testing**: Load Baselines → Execute → Detect Anomalies
+2. **Regression Testing**: Load Baselines → Execute → Detect Anomalies
 
 ---
 
@@ -1246,7 +1394,6 @@ print(f"Valid: {validation.is_valid}")
 | `enable_network_interception` | true | Enable HTTP traffic capture |
 | `enable_correlation` | true | Enable UI-API linking |
 | `enable_test_generation` | true | Enable code generation |
-| `enable_hybrid_tests` | true | Enable UI+API integration tests |
 | `enable_replay` | true | Enable session replay |
 | `enable_anomaly_detection` | true | Enable regression detection |
 | `enable_caching` | true | Cache analysis results |
