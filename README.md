@@ -518,9 +518,8 @@ User clicks "Create User" button
 | **12** | **Correlation Engine** | Link UI actions to API calls | ~500 lines |
 | **13** | **API Test Generator** | Generate API client & tests (Python/TS/Java) | ~1000 lines |
 | **14** | **API Models Generator** | Generate type-safe request/response models | ~400 lines |
-| **15** | **Hybrid Test Generator** | Create unified UI + API integration tests | ~800 lines |
 
-**Total**: ~5,800 lines of new functionality
+**Total**: ~5,000 lines of new functionality
 
 #### How It Works
 
@@ -609,7 +608,6 @@ def test_create_user_integration():
 **Network Interception Methods**:
 - **DevTools** (Primary): Use Playwright's native network event listeners
 - **Proxy** (Fallback): mitmproxy for edge cases
-- **Hybrid**: Combine both for reliability
 
 **Correlation Algorithm**:
 1. Find API calls within 5 seconds of UI action
@@ -1453,7 +1451,7 @@ except IdempotencyError as e:
 
 3. **Selective Features**: Disable unused components
    ```python
-   config.feature_flags.set_flag("enable_hybrid_tests", False)
+   config.feature_flags.set_flag("enable_caching", False)
    ```
 
 4. **Appropriate Timeouts**: Set realistic values

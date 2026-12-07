@@ -22,7 +22,7 @@ class Correlation:
     causality_confidence: float = 0.0  # 0.0-1.0 confidence score
     execution_order: List[str] = field(default_factory=list)  # Order of API calls
     delay_ms: int = 0  # Time between UI action and first API call
-    correlation_method: str = "timing"  # timing, content, hybrid
+    correlation_method: str = "timing"  # timing, content
     metadata: Dict[str, Any] = field(default_factory=dict)
 
     # Additional details

@@ -161,7 +161,6 @@ prism/
 ├── correlation_engine/       # UI-API linking
 ├── api_test_generator/       # Test code generation
 ├── api_models_generator/     # Data model generation
-├── hybrid_test_generator/    # UI+API tests
 ├── test_execution_engine/    # Test execution
 ├── session_replay_engine/    # Session recording
 ├── integration_orchestrator/ # Workflow orchestration

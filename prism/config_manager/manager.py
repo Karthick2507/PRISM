@@ -212,7 +212,6 @@ class ConfigManager:
             enable_network_interception=flags_data.get("enable_network_interception", True),
             enable_correlation=flags_data.get("enable_correlation", True),
             enable_test_generation=flags_data.get("enable_test_generation", True),
-            enable_hybrid_tests=flags_data.get("enable_hybrid_tests", True),
             enable_replay=flags_data.get("enable_replay", True),
             enable_anomaly_detection=flags_data.get("enable_anomaly_detection", True),
             enable_caching=flags_data.get("enable_caching", True),

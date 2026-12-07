@@ -21,7 +21,6 @@ class FeatureFlags:
     enable_network_interception: bool = True
     enable_correlation: bool = True
     enable_test_generation: bool = True
-    enable_hybrid_tests: bool = True
     enable_replay: bool = True
     enable_anomaly_detection: bool = True
     enable_caching: bool = True
@@ -127,7 +126,6 @@ class PrismConfig:
                 "enable_network_interception": self.feature_flags.enable_network_interception,
                 "enable_correlation": self.feature_flags.enable_correlation,
                 "enable_test_generation": self.feature_flags.enable_test_generation,
-                "enable_hybrid_tests": self.feature_flags.enable_hybrid_tests,
                 "enable_replay": self.feature_flags.enable_replay,
                 "enable_anomaly_detection": self.feature_flags.enable_anomaly_detection,
                 "enable_caching": self.feature_flags.enable_caching,
