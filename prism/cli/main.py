@@ -11,6 +11,7 @@ from prism.cli.commands.preflight import PreflightCommand
 from prism.cli.commands.learn import LearnCommand
 from prism.cli.commands.record import RecordCommand
 from prism.cli.commands.generate import GenerateCommand
+from prism.cli.commands.transform import TransformCommand
 from prism.cli.commands.heal import HealCommand
 from prism.cli.commands.ml import MLCommand
 from prism.cli.commands.config import ConfigCommand
@@ -33,6 +34,7 @@ class PrismCLI:
             "learn": LearnCommand(),
             "record": RecordCommand(),
             "generate": GenerateCommand(),
+            "transform": TransformCommand(),
             "heal": HealCommand(),
             "ml": MLCommand(),
             "config": ConfigCommand(),
