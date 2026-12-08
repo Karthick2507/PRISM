@@ -1,36 +1,22 @@
-"""Learn command - analyze and classify application structure."""
+"""Learn command - intelligent framework detection and pattern learning."""
 import argparse
 from pathlib import Path
 from prism.cli.command import BaseCommand, CommandResult
-from prism.core.parsers.factory import ParserFactory
+from prism.framework_scanner import FrameworkScanner
 
 
 class LearnCommand(BaseCommand):
-    """Learn and classify application structure."""
+    """Auto-detect and learn from test frameworks (BDD, POM, Data-Driven, etc)."""
 
     name = "learn"
-    description = "Analyze and classify application structure"
+    description = "Auto-detect test framework and learn patterns from your codebase"
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
-            "--scan",
+            "--path",
             type=str,
             required=True,
-            help="Path to scan for application files"
-        )
-        parser.add_argument(
-            "--framework",
-            type=str,
-            choices=["playwright", "selenium", "cypress"],
-            default="playwright",
-            help="Test framework to use"
-        )
-        parser.add_argument(
-            "--language",
-            type=str,
-            choices=["python", "typescript", "javascript", "java", "csharp"],
-            default="python",
-            help="Target language"
+            help="Root path to scan (auto-detects framework type)"
         )
         parser.add_argument(
             "--verbose",
@@ -39,35 +25,92 @@ class LearnCommand(BaseCommand):
         )
 
     def execute(self, args: argparse.Namespace) -> CommandResult:
-        """Run learning analysis."""
+        """Run intelligent framework learning."""
         self.setup_logging(args.verbose)
 
-        scan_path = Path(args.scan)
+        scan_path = Path(args.path)
         if not scan_path.exists():
             return CommandResult(
                 success=False,
-                message=f"✗ Scan path not found: {scan_path}",
+                message=f"✗ Path not found: {scan_path}",
                 exit_code=1
             )
 
-        # TODO: Implement role selection workflow
-        # Step 1: Show role options to user
-        # Step 2: Scan files
-        # Step 3: Classify into roles
-        # Step 4: Store in registry
+        self.logger.info(f"🔍 Scanning {scan_path} for test frameworks...")
 
-        self.logger.info(f"Scanning {scan_path} for {args.language} files...")
-        self.logger.info(f"Framework: {args.framework}")
+        # Auto-detect framework type
+        framework_type = self._detect_framework(scan_path)
+        if not framework_type:
+            return CommandResult(
+                success=False,
+                message=f"✗ Could not detect test framework. Please provide a valid test repo path.",
+                exit_code=1
+            )
 
-        # Scan and parse files using AST-based parsers
-        parsed_elements = self._scan_and_parse_directory(scan_path, args.language)
+        self.logger.info(f"✓ Detected framework: {framework_type}")
+
+        # Scan using appropriate scanner
+        scanner = FrameworkScanner()
+
+        if framework_type == "karate":
+            results = scanner.scan_karate_tests(str(scan_path))
+        elif framework_type == "pytest":
+            results = scanner.scan_pytest_tests(str(scan_path))
+        else:
+            return CommandResult(
+                success=False,
+                message=f"✗ Framework not yet supported: {framework_type}",
+                exit_code=1
+            )
+
+        message = f"""
+✓ Learning complete!
+
+Framework: {framework_type.upper()}
+Path: {scan_path}
+Patterns Found: {len(results.get('patterns', {}))}
+Conventions Extracted: {len(results.get('conventions', []))}
+
+Knowledge base ready for shadow coding!
+"""
 
         return CommandResult(
             success=True,
-            message=f"✓ Learning complete — Found {len(parsed_elements)} code elements",
+            message=message,
             exit_code=0,
-            data={"elements_found": len(parsed_elements), "language": args.language}
+            data=results
         )
+
+    def _detect_framework(self, path: Path) -> str:
+        """Auto-detect test framework type."""
+        # Check for Karate indicators
+        if list(path.glob("**/*.feature")):
+            return "karate"
+
+        if list(path.glob("**/pom.xml")):  # Maven project
+            if list(path.glob("**/*.feature")):
+                return "karate"
+
+        # Check for pytest indicators
+        if list(path.glob("**/test_*.py")) or list(path.glob("**/*_test.py")):
+            return "pytest"
+
+        if list(path.glob("**/conftest.py")):
+            return "pytest"
+
+        # Check for TestNG indicators
+        if list(path.glob("**/testng.xml")):
+            return "testng"
+
+        # Check for Cucumber indicators
+        if list(path.glob("**/cucumber.properties")):
+            return "cucumber"
+
+        # Check for general Java/Gradle test structure
+        if list(path.glob("**/build.gradle")) and list(path.glob("**/src/test/**")):
+            return "gradle-java"
+
+        return None
 
     def _scan_and_parse_directory(self, path: Path, language: str) -> list:
         """Scan directory and parse files using AST-based parsers."""
@@ -92,6 +135,7 @@ class LearnCommand(BaseCommand):
         # Parse each file
         for file_path in files:
             try:
+                from prism.core.parsers.factory import ParserFactory
                 parser = ParserFactory.get_parser(str(file_path))
                 if parser:
                     file_elements = parser.parse()
