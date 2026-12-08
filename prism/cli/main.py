@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from prism.cli.commands.preflight import PreflightCommand
 from prism.cli.commands.learn import LearnCommand
+from prism.cli.commands.learn_ml import LearnMLCommand
 from prism.cli.commands.record import RecordCommand
 from prism.cli.commands.generate import GenerateCommand
 from prism.cli.commands.transform import TransformCommand
@@ -33,6 +34,7 @@ class PrismCLI:
         self.commands = {
             "preflight": PreflightCommand(),
             "learn": LearnCommand(),
+            "learn-ml": LearnMLCommand(),
             "record": RecordCommand(),
             "generate": GenerateCommand(),
             "transform": TransformCommand(),

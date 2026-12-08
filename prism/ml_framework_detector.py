@@ -1,0 +1,392 @@
+"""
+ML Framework Detector - CodeBERT + GraphCodeBERT POC
+
+Automatically detects test framework structure using ML:
+- File type classification (Test/Action/Page/Data)
+- Relationship detection (which files work together)
+- Framework pattern recognition
+"""
+
+import logging
+import numpy as np
+from pathlib import Path
+from typing import Dict, List, Tuple, Any, Optional
+import json
+import re
+
+logger = logging.getLogger(__name__)
+
+try:
+    from transformers import AutoTokenizer, AutoModel
+    import torch
+    HAS_TRANSFORMERS = True
+except ImportError:
+    HAS_TRANSFORMERS = False
+    logger.warning("Transformers not installed. Install with: pip install transformers torch")
+
+try:
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.cluster import DBSCAN
+    HAS_SKLEARN = True
+except ImportError:
+    HAS_SKLEARN = False
+    logger.warning("scikit-learn not installed. Install with: pip install scikit-learn")
+
+
+class CodeBERTFeatureExtractor:
+    """Extract code embeddings using CodeBERT."""
+
+    def __init__(self, model_name: str = "microsoft/graphcodebert-base"):
+        """Initialize feature extractor."""
+        if not HAS_TRANSFORMERS:
+            logger.error("Transformers required for CodeBERT")
+            self.model = None
+            self.tokenizer = None
+            return
+
+        logger.info(f"Loading {model_name}...")
+        try:
+            self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+            self.model = AutoModel.from_pretrained(model_name)
+            self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+            self.model.to(self.device)
+            logger.info(f"✓ Model loaded on {self.device}")
+        except Exception as e:
+            logger.error(f"Failed to load model: {e}")
+            self.model = None
+            self.tokenizer = None
+
+    def extract_embedding(self, code: str, max_length: int = 512) -> Optional[np.ndarray]:
+        """Extract embedding from code using CodeBERT."""
+        if self.model is None or self.tokenizer is None:
+            return None
+
+        try:
+            # Tokenize
+            inputs = self.tokenizer.encode(code, max_length=max_length, truncation=True, return_tensors="pt")
+            inputs = inputs.to(self.device)
+
+            # Get embedding
+            with torch.no_grad():
+                outputs = self.model(inputs)
+                embedding = outputs.last_hidden_state[:, 0, :].cpu().numpy()
+
+            return embedding[0]
+
+        except Exception as e:
+            logger.warning(f"Embedding extraction failed: {e}")
+            return None
+
+
+class CodeFeatureAnalyzer:
+    """Extract hand-crafted features from code for classification."""
+
+    @staticmethod
+    def extract_features(code: str, filename: str) -> Dict[str, float]:
+        """Extract features that indicate file type."""
+        features = {
+            # Naming patterns
+            "has_test_prefix": 1.0 if filename.lower().startswith("test") else 0.0,
+            "has_action_in_name": 1.0 if "action" in filename.lower() else 0.0,
+            "has_page_in_name": 1.0 if ("page" in filename.lower() or "screen" in filename.lower()) else 0.0,
+            "has_data_extension": 1.0 if filename.endswith(".yaml") or filename.endswith(".json") else 0.0,
+
+            # Code structure
+            "has_unittest_import": 1.0 if "unittest" in code or "pytest" in code else 0.0,
+            "has_pageobject_pattern": 1.0 if "BasePage" in code or "Page" in code and "class" in code else 0.0,
+            "has_action_pattern": 1.0 if "def action_" in code or "def " in code and len(re.findall(r"def \w+", code)) > 5 else 0.0,
+
+            # Import patterns
+            "imports_page": 1.0 if "from" in code and "page" in code.lower() else 0.0,
+            "imports_action": 1.0 if "from" in code and "action" in code.lower() else 0.0,
+            "imports_data": 1.0 if "from" in code and "data" in code.lower() else 0.0,
+
+            # Class/Function density
+            "class_count": float(len(re.findall(r"class \w+", code))),
+            "function_count": float(len(re.findall(r"def \w+", code))),
+            "test_method_count": float(len(re.findall(r"def test_\w+", code))),
+
+            # Assertion patterns
+            "has_assertions": 1.0 if "assert" in code else 0.0,
+            "assertion_count": float(len(re.findall(r"assert ", code))),
+
+            # Locator patterns
+            "has_locators": 1.0 if "#" in code or "[data-" in code or "xpath" in code.lower() else 0.0,
+            "locator_count": float(len(re.findall(r"['\"]([#\[].*?)['\"]", code))),
+
+            # Data patterns
+            "is_yaml": 1.0 if filename.endswith(".yaml") or filename.endswith(".yml") else 0.0,
+            "is_json": 1.0 if filename.endswith(".json") else 0.0,
+            "data_structure_markers": float(len(re.findall(r":\s*\[|\{\s*|^-\s", code, re.MULTILINE))),
+
+            # Setup/teardown
+            "has_setup": 1.0 if "setup" in code.lower() or "@before" in code.lower() else 0.0,
+            "has_teardown": 1.0 if "teardown" in code.lower() or "@after" in code.lower() else 0.0,
+
+            # Code length indicators
+            "line_count": float(len(code.split("\n"))),
+            "avg_line_length": float(np.mean([len(line) for line in code.split("\n") if line.strip()])),
+        }
+
+        return features
+
+
+class FileTypeClassifier:
+    """Classify file types using ML."""
+
+    # File type labels
+    FILE_TYPES = {
+        "test": 0,
+        "action": 1,
+        "page": 2,
+        "data": 3,
+    }
+
+    REVERSE_TYPES = {v: k for k, v in FILE_TYPES.items()}
+
+    def __init__(self):
+        """Initialize classifier."""
+        if not HAS_SKLEARN:
+            logger.error("scikit-learn required for classification")
+            self.classifier = None
+            return
+
+        self.classifier = RandomForestClassifier(n_estimators=100, random_state=42)
+        self.scaler = StandardScaler()
+        self.is_trained = False
+        logger.info("FileTypeClassifier initialized")
+
+    def train(self, X: np.ndarray, y: np.ndarray):
+        """Train classifier on features."""
+        if self.classifier is None:
+            return False
+
+        try:
+            X_scaled = self.scaler.fit_transform(X)
+            self.classifier.fit(X_scaled, y)
+            self.is_trained = True
+            logger.info("✓ Classifier trained")
+            return True
+        except Exception as e:
+            logger.error(f"Training failed: {e}")
+            return False
+
+    def predict(self, features: np.ndarray) -> Tuple[str, float]:
+        """Predict file type and confidence."""
+        if self.classifier is None or not self.is_trained:
+            return "unknown", 0.0
+
+        try:
+            features_scaled = self.scaler.transform(features.reshape(1, -1))
+            probabilities = self.classifier.predict_proba(features_scaled)[0]
+            max_prob_idx = np.argmax(probabilities)
+            max_prob = probabilities[max_prob_idx]
+
+            file_type = self.REVERSE_TYPES.get(max_prob_idx, "unknown")
+            return file_type, float(max_prob)
+
+        except Exception as e:
+            logger.warning(f"Prediction failed: {e}")
+            return "unknown", 0.0
+
+
+class FrameworkRelationshipDetector:
+    """Detect relationships between files."""
+
+    @staticmethod
+    def detect_imports(code: str) -> List[str]:
+        """Extract imported modules."""
+        imports = re.findall(r"(?:from|import)\s+(\w+)", code)
+        return imports
+
+    @staticmethod
+    def detect_dependencies(files_data: Dict[str, str]) -> Dict[str, List[str]]:
+        """Detect which files depend on which."""
+        dependencies = {}
+
+        for filename, code in files_data.items():
+            imports = FrameworkRelationshipDetector.detect_imports(code)
+            dependencies[filename] = imports
+
+        return dependencies
+
+    @staticmethod
+    def cluster_related_files(files_data: Dict[str, str], file_types: Dict[str, str]) -> List[List[str]]:
+        """Cluster files that belong together."""
+        # Simple heuristic: files imported together belong together
+        clusters = []
+        processed = set()
+
+        for filename, code in files_data.items():
+            if filename in processed:
+                continue
+
+            cluster = {filename}
+            imports = FrameworkRelationshipDetector.detect_imports(code)
+
+            # Find files that match imported names
+            for imported in imports:
+                for other_file in files_data:
+                    if imported in other_file.lower() and other_file not in processed:
+                        cluster.add(other_file)
+
+            # Add files that import this file
+            for other_file, other_code in files_data.items():
+                if other_file not in processed:
+                    other_imports = FrameworkRelationshipDetector.detect_imports(other_code)
+                    if any(imp in filename.lower() for imp in other_imports):
+                        cluster.add(other_file)
+
+            clusters.append(list(cluster))
+            processed.update(cluster)
+
+        return clusters
+
+
+class MLFrameworkDetector:
+    """Main framework detector using ML."""
+
+    def __init__(self):
+        """Initialize detector."""
+        self.codebert_extractor = CodeBERTFeatureExtractor()
+        self.feature_analyzer = CodeFeatureAnalyzer()
+        self.classifier = FileTypeClassifier()
+        self.relationship_detector = FrameworkRelationshipDetector()
+        logger.info("MLFrameworkDetector initialized")
+
+    def analyze_repository(self, repo_path: str) -> Dict[str, Any]:
+        """Analyze repository and detect framework structure."""
+        repo = Path(repo_path)
+
+        logger.info(f"Analyzing repository: {repo}")
+
+        # Gather all test-related files
+        files_data = self._gather_test_files(repo)
+        if not files_data:
+            logger.warning("No test files found")
+            return {}
+
+        logger.info(f"Found {len(files_data)} test files")
+
+        # Extract features for each file
+        file_features = {}
+        for filename, code in files_data.items():
+            features = self.feature_analyzer.extract_features(code, filename)
+            file_features[filename] = features
+
+        # Try to get CodeBERT embeddings
+        embeddings = {}
+        if self.codebert_extractor.model is not None:
+            logger.info("Extracting CodeBERT embeddings...")
+            for filename, code in files_data.items():
+                embedding = self.codebert_extractor.extract_embedding(code)
+                if embedding is not None:
+                    embeddings[filename] = embedding
+
+        # Classify file types
+        logger.info("Classifying file types...")
+        file_types = {}
+        for filename, features in file_features.items():
+            features_array = np.array(list(features.values())).reshape(1, -1)
+            # For now, use rule-based classification as ML baseline
+            file_type = self._classify_by_rules(features, filename)
+            file_types[filename] = file_type
+
+        # Detect relationships
+        logger.info("Detecting file relationships...")
+        dependencies = self.relationship_detector.detect_dependencies(files_data)
+        clusters = self.relationship_detector.cluster_related_files(files_data, file_types)
+
+        # Build result
+        result = {
+            "repository": str(repo),
+            "files_analyzed": len(files_data),
+            "file_classifications": file_types,
+            "dependencies": dependencies,
+            "file_clusters": clusters,
+            "has_embeddings": len(embeddings) > 0,
+            "recommendations": self._generate_recommendations(file_types, clusters),
+        }
+
+        return result
+
+    def _gather_test_files(self, repo: Path) -> Dict[str, str]:
+        """Gather all test-related files."""
+        files = {}
+        patterns = ["**/*test*.py", "**/*action*.py", "**/*page*.py", "**/*data*.yaml", "**/*data*.yml"]
+
+        for pattern in patterns:
+            for file_path in repo.glob(pattern):
+                if file_path.is_file():
+                    try:
+                        content = file_path.read_text()
+                        relative_path = file_path.relative_to(repo)
+                        files[str(relative_path)] = content
+                    except Exception as e:
+                        logger.warning(f"Failed to read {file_path}: {e}")
+
+        return files
+
+    @staticmethod
+    def _classify_by_rules(features: Dict[str, float], filename: str) -> str:
+        """Rule-based file classification (baseline)."""
+        # Data files
+        if features["is_yaml"] or features["is_json"]:
+            return "data"
+
+        # Page/UI files
+        if features["has_page_in_name"] or (features["has_pageobject_pattern"] and not features["test_method_count"]):
+            return "page"
+
+        # Action files
+        if features["has_action_in_name"] or (features["function_count"] > 5 and features["has_setup"]):
+            return "action"
+
+        # Test files
+        if features["has_test_prefix"] or features["test_method_count"] > 0:
+            return "test"
+
+        # Default based on strongest signal
+        if features["class_count"] > 0 and features["test_method_count"] == 0:
+            return "page"
+        elif features["function_count"] > 5:
+            return "action"
+        elif features["has_assertions"]:
+            return "test"
+
+        return "unknown"
+
+    @staticmethod
+    def _generate_recommendations(file_types: Dict[str, str], clusters: List[List[str]]) -> List[str]:
+        """Generate configuration recommendations."""
+        recommendations = []
+
+        # Count file types
+        type_counts = {}
+        for ftype in file_types.values():
+            type_counts[ftype] = type_counts.get(ftype, 0) + 1
+
+        # Build recommendations
+        if "test" in type_counts:
+            recommendations.append(f"✓ Found {type_counts['test']} test files")
+        if "action" in type_counts:
+            recommendations.append(f"✓ Found {type_counts['action']} action files")
+        if "page" in type_counts:
+            recommendations.append(f"✓ Found {type_counts['page']} page object files")
+        if "data" in type_counts:
+            recommendations.append(f"✓ Found {type_counts['data']} data files")
+
+        if len(clusters) > 0:
+            recommendations.append(f"✓ Identified {len(clusters)} test case clusters")
+
+        return recommendations
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+
+    # Example usage
+    detector = MLFrameworkDetector()
+    result = detector.analyze_repository("/path/to/karate/tests")
+    print(json.dumps(result, indent=2))
