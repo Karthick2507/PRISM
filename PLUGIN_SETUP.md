@@ -22,7 +22,7 @@ The simplest way to use PRISM locally:
 
 ```bash
 # 1. Clone repository
-git clone https://github.com/Karthick2507/prism.git
+git clone https://github.freewheel.tv/kdhamo798/prism
 cd prism
 
 # 2. Create virtual environment
@@ -327,7 +327,7 @@ setup(
     version="1.0.0",
     description="Intelligent test automation plugin",
     author="PRISM Team",
-    url="https://github.com/karthick2507/prism",
+    url="https://github.freewheel.tv/kdhamo798/prism",
     packages=find_packages(),
     install_requires=[
         "playwright>=1.44.0",
@@ -651,7 +651,7 @@ pip list | grep -E "playwright|pytest|numpy|catboost"
 
 ## 📞 Support
 
-- **Issues**: https://github.com/Karthick2507/prism/issues
+- **Issues**: https://github.freewheel.tv/kdhamo798/prism/issues
 - **Email**: karthickdaran@gmail.com
 - **Documentation**: See README.md
 

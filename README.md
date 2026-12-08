@@ -298,7 +298,7 @@ PRISM/
 
 **1. Clone the repo**
 ```bash
-git clone https://github.com/Karthick2507/prism.git
+git clone https://github.freewheel.tv/kdhamo798/prism
 cd prism
 ```
 
@@ -1599,4 +1599,4 @@ report = analyzer.analyze_metrics(current_metrics, baselines)
 **Status**: Production Ready  
 **Last Updated**: December 2024
 
-For latest updates, visit [GitHub Repository](https://github.com/Karthick2507/PRISM)
+For latest updates, visit [GitHub Repository](https://github.freewheel.tv/kdhamo798/prism)

@@ -11,14 +11,14 @@ with open("README.md", "r", encoding="utf-8") as f:
     long_description = f.read()
 
 setup(
-    name="prism-automation",
+    name="prism",
     version="1.0.0",
-    description="PRISM - Full-Stack Shadow Coding Test Automation Platform",
+    description="PRISM - Pattern-driven Recognition for Intelligent Shadow code and Model-based Automation, A sophisticated test automation plugin that learns your codebase conventions, records user interactions, and generates tests that match your project's coding standards. Completely offline, no cloud dependencies, works as a plugin or CLI.",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    author="Karthick Daran",
-    author_email="karthickdaran@gmail.com",
-    url="https://github.com/Karthick2507/PRISM",
+    author="Karthick Dhamotharan",
+    author_email="kdhamo798@freewheel.com",
+    url="https://github.freewheel.tv/kdhamo798/prism",
     license="MIT",
 
     packages=find_packages(exclude=["tests", "examples", "docs"]),
@@ -54,9 +54,6 @@ setup(
             "black>=22.0.0",
             "flake8>=4.0.0",
             "mypy>=0.990",
-        ],
-        "karate": [
-            "requests>=2.28.0",
         ],
     },
 
