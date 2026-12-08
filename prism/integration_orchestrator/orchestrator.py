@@ -309,54 +309,6 @@ class IntegrationOrchestrator:
 
         return workflow
 
-    def build_hybrid_testing_pipeline(self) -> Workflow:
-        config = PipelineConfig(
-            name="Hybrid Testing Pipeline",
-            description="UI and API integration testing workflow",
-        )
-        workflow = self.create_workflow("hybrid_testing_pipeline", "Hybrid Testing Pipeline", config)
-
-        workflow.add_step(WorkflowStep(
-            name="record_session",
-            step_type=StepType.RECORD_SESSION,
-            description="Record user session",
-            config={},
-        ))
-
-        workflow.add_step(WorkflowStep(
-            name="intercept_network",
-            step_type=StepType.NETWORK_INTERCEPT,
-            description="Intercept network calls",
-            dependencies=["record_session"],
-            config={},
-        ))
-
-        workflow.add_step(WorkflowStep(
-            name="correlate_interactions",
-            step_type=StepType.CORRELATE,
-            description="Correlate UI and API interactions",
-            dependencies=["intercept_network"],
-            config={},
-        ))
-
-        workflow.add_step(WorkflowStep(
-            name="generate_hybrid_tests",
-            step_type=StepType.GENERATE_HYBRID_TESTS,
-            description="Generate hybrid tests",
-            dependencies=["correlate_interactions"],
-            config={"language": "python"},
-        ))
-
-        workflow.add_step(WorkflowStep(
-            name="execute_tests",
-            step_type=StepType.EXECUTE_TESTS,
-            description="Execute generated tests",
-            dependencies=["generate_hybrid_tests"],
-            config={},
-        ))
-
-        return workflow
-
     def build_regression_testing_pipeline(self) -> Workflow:
         config = PipelineConfig(
             name="Regression Testing Pipeline",

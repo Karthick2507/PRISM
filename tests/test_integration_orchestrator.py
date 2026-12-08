@@ -462,13 +462,6 @@ class TestIntegrationOrchestrator:
         assert pipeline.step_count() == 4
         assert pipeline.name == "API Analysis Pipeline"
 
-    def test_build_hybrid_testing_pipeline(self):
-        orchestrator = IntegrationOrchestrator()
-        pipeline = orchestrator.build_hybrid_testing_pipeline()
-
-        assert pipeline.step_count() == 5
-        assert pipeline.name == "Hybrid Testing Pipeline"
-
     def test_build_regression_testing_pipeline(self):
         orchestrator = IntegrationOrchestrator()
         pipeline = orchestrator.build_regression_testing_pipeline()

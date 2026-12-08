@@ -12,7 +12,6 @@ class StepType(str, Enum):
     CORRELATE = "correlate"
     GENERATE_TESTS = "generate_tests"
     GENERATE_MODELS = "generate_models"
-    GENERATE_HYBRID_TESTS = "generate_hybrid_tests"
     EXECUTE_TESTS = "execute_tests"
     RECORD_SESSION = "record_session"
     REPLAY_SESSION = "replay_session"
