@@ -1,31 +1,38 @@
-"""Learn command - intelligent framework detection and pattern learning."""
+"""Learn command - universal framework analyzer."""
 import argparse
 from pathlib import Path
 from prism.cli.command import BaseCommand, CommandResult
-from prism.framework_scanner import FrameworkScanner
+from prism.universal_framework_analyzer import UniversalFrameworkAnalyzer
+import json
 
 
 class LearnCommand(BaseCommand):
-    """Auto-detect and learn from test frameworks (BDD, POM, Data-Driven, etc)."""
+    """Learn from ANY test framework in ANY language using Playwright for recording."""
 
     name = "learn"
-    description = "Auto-detect test framework and learn patterns from your codebase"
+    description = "Analyze ANY test framework (ANY language) and extract universal patterns"
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "--path",
             type=str,
             required=True,
-            help="Root path to scan (auto-detects framework type)"
+            help="Root path to scan (auto-detects language and framework)"
         )
         parser.add_argument(
             "--verbose",
             action="store_true",
             help="Verbose output"
         )
+        parser.add_argument(
+            "--output",
+            type=str,
+            default=None,
+            help="Save knowledge base to JSON file"
+        )
 
     def execute(self, args: argparse.Namespace) -> CommandResult:
-        """Run intelligent framework learning."""
+        """Run universal framework learning."""
         self.setup_logging(args.verbose)
 
         scan_path = Path(args.path)
@@ -36,117 +43,84 @@ class LearnCommand(BaseCommand):
                 exit_code=1
             )
 
-        self.logger.info(f"🔍 Scanning {scan_path} for test frameworks...")
+        self.logger.info(f"🔍 Analyzing {scan_path}...")
 
-        # Auto-detect framework type
-        framework_type = self._detect_framework(scan_path)
-        if not framework_type:
+        # Create analyzer
+        analyzer = UniversalFrameworkAnalyzer()
+
+        # Detect language
+        language = analyzer.detect_language(str(scan_path))
+        if not language:
             return CommandResult(
                 success=False,
-                message=f"✗ Could not detect test framework. Please provide a valid test repo path.",
+                message=f"✗ Could not detect programming language",
                 exit_code=1
             )
 
-        self.logger.info(f"✓ Detected framework: {framework_type}")
+        # Detect framework
+        framework = analyzer.detect_framework(str(scan_path))
 
-        # Scan using appropriate scanner
-        scanner = FrameworkScanner()
+        # Extract universal patterns
+        patterns = analyzer.extract_universal_patterns(str(scan_path))
 
-        if framework_type == "karate":
-            results = scanner.scan_karate_tests(str(scan_path))
-        elif framework_type == "pytest":
-            results = scanner.scan_pytest_tests(str(scan_path))
-        else:
-            return CommandResult(
-                success=False,
-                message=f"✗ Framework not yet supported: {framework_type}",
-                exit_code=1
-            )
+        # Build knowledge base
+        knowledge_base = {
+            "language": patterns["language"],
+            "framework": patterns["framework"],
+            "patterns": {
+                "structure": patterns["structure"],
+                "naming": patterns["naming"],
+                "assertions": patterns["assertions"],
+                "locators": patterns["locators"],
+                "waits": patterns["waits"],
+                "data_management": patterns["data_management"],
+                "setup_teardown": patterns["setup_teardown"],
+                "page_objects": patterns["page_objects"],
+                "configuration": patterns["configuration"],
+                "error_handling": patterns["error_handling"],
+            },
+            "recommendations": self._generate_recommendations(patterns),
+        }
+
+        # Save if requested
+        if args.output:
+            output_file = Path(args.output)
+            output_file.write_text(json.dumps(knowledge_base, indent=2))
+            self.logger.info(f"✓ Knowledge base saved to: {output_file}")
 
         message = f"""
 ✓ Learning complete!
 
-Framework: {framework_type.upper()}
-Path: {scan_path}
-Patterns Found: {len(results.get('patterns', {}))}
-Conventions Extracted: {len(results.get('conventions', []))}
+Language: {patterns['language'].upper()}
+Framework: {patterns['framework'].upper()}
 
-Knowledge base ready for shadow coding!
+Extracted Patterns:
+  ├─ Structure: {len(patterns['structure'])} types
+  ├─ Naming Conventions: {len(patterns['naming'])} patterns
+  ├─ Assertions: {len(patterns['assertions'])} patterns
+  ├─ Locators: {len(patterns['locators'])} strategies
+  ├─ Waits: {len(patterns['waits'])} types
+  ├─ Data Management: {len(patterns['data_management'])} patterns
+  ├─ Setup/Teardown: {len(patterns['setup_teardown'])} hooks
+  ├─ Page Objects: {len(patterns['page_objects'])} patterns
+  ├─ Configuration: {len(patterns['configuration'])} patterns
+  └─ Error Handling: {len(patterns['error_handling'])} patterns
+
+Knowledge base ready! Use with Playwright codegen for shadow coding.
 """
 
         return CommandResult(
             success=True,
             message=message,
             exit_code=0,
-            data=results
+            data=knowledge_base
         )
 
-    def _detect_framework(self, path: Path) -> str:
-        """Auto-detect test framework type."""
-        # Check for Karate indicators
-        if list(path.glob("**/*.feature")):
-            return "karate"
-
-        if list(path.glob("**/pom.xml")):  # Maven project
-            if list(path.glob("**/*.feature")):
-                return "karate"
-
-        # Check for pytest indicators
-        if list(path.glob("**/test_*.py")) or list(path.glob("**/*_test.py")):
-            return "pytest"
-
-        if list(path.glob("**/conftest.py")):
-            return "pytest"
-
-        # Check for TestNG indicators
-        if list(path.glob("**/testng.xml")):
-            return "testng"
-
-        # Check for Cucumber indicators
-        if list(path.glob("**/cucumber.properties")):
-            return "cucumber"
-
-        # Check for general Java/Gradle test structure
-        if list(path.glob("**/build.gradle")) and list(path.glob("**/src/test/**")):
-            return "gradle-java"
-
-        return None
-
-    def _scan_and_parse_directory(self, path: Path, language: str) -> list:
-        """Scan directory and parse files using AST-based parsers."""
-        elements = []
-
-        # Map language to file extensions
-        lang_extensions = {
-            "python": [".py"],
-            "typescript": [".ts", ".tsx"],
-            "javascript": [".js", ".jsx"],
-            "java": [".java"],
-            "csharp": [".cs"],
-        }
-
-        extensions = lang_extensions.get(language, [])
-
-        # Find all relevant files
-        files = []
-        for ext in extensions:
-            files.extend(path.glob(f"**/*{ext}"))
-
-        # Parse each file
-        for file_path in files:
-            try:
-                from prism.core.parsers.factory import ParserFactory
-                parser = ParserFactory.get_parser(str(file_path))
-                if parser:
-                    file_elements = parser.parse()
-                    elements.extend(file_elements)
-
-                    if file_elements:
-                        rel_path = file_path.relative_to(path)
-                        self.logger.info(
-                            f"  Parsed {rel_path}: {len(file_elements)} elements"
-                        )
-            except Exception as e:
-                self.logger.debug(f"  Error parsing {file_path}: {e}")
-
-        return elements
+    def _generate_recommendations(self, patterns: dict) -> list:
+        """Generate recommendations based on learned patterns."""
+        return [
+            "✓ Use Playwright codegen to record user interactions",
+            "✓ Generated code will match your framework's style",
+            "✓ Supports " + patterns["language"].upper() + " with " + patterns["framework"].upper(),
+            "✓ Ready for shadow coding workflow",
+        ]
