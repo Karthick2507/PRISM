@@ -11,7 +11,7 @@ with open("README.md", "r", encoding="utf-8") as f:
     long_description = f.read()
 
 setup(
-    name="prism",
+    name="prism-fw",
     version="1.0.0",
     description="PRISM - Pattern-driven Recognition for Intelligent Shadow code and Model-based Automation, A sophisticated test automation plugin that learns your codebase conventions, records user interactions, and generates tests that match your project's coding standards. Completely offline, no cloud dependencies, works as a plugin or CLI.",
     long_description=long_description,
@@ -28,26 +28,10 @@ setup(
     entry_points={
         "console_scripts": [
             "prism=prism.cli.main:main",
-            "prism-karate=prism.plugins.karate_bridge:main",
         ],
     },
 
-    install_requires=[
-        "pydantic>=1.10.0",
-        "pyyaml>=6.0",
-        "requests>=2.28.0",
-        "httpx>=0.23.0",
-        "pytest>=7.0",
-        "pytest-playwright>=0.3.0",
-        "playwright>=1.30.0",
-        "numpy>=1.23.0",
-        "scikit-learn>=1.1.0",
-        "catboost>=1.1.0",
-        "joblib>=1.2.0",
-        "python-dotenv>=0.21.0",
-        "colorlog>=6.7.0",
-    ],
-
+    install_requires=["prism-fw @ git+ssh://git@github.freewheel.tv/kdhamo798/prism.git@main"],
     extras_require={
         "dev": [
             "pytest-cov>=4.0.0",
