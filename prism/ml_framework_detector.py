@@ -343,7 +343,23 @@ class MLFrameworkDetector:
     def _gather_test_files(self, repo: Path) -> Dict[str, str]:
         """Gather test files, respecting .gitignore and excluding noise directories."""
         files = {}
-        patterns = ["**/*test*.py", "**/*action*.py", "**/*page*.py", "**/*data*.yaml", "**/*data*.yml"]
+        # Filename-based patterns + directory-based patterns for comprehensive detection
+        patterns = [
+            # Filename-based patterns (catches files with specific names)
+            "**/*test*.py", "**/*action*.py", "**/*page*.py",
+            "**/*data*.yaml", "**/*data*.yml",
+
+            # Directory-based patterns (catches ALL files in action/page/data folders)
+            "actions/**/*.py",           # All .py files under actions/
+            "action/**/*.py",            # Alternative: action/ folder
+            "page_objects/**/*.py",      # Page objects folder
+            "pages/**/*.py",             # Pages folder
+            "ui/**/*.py",                # UI folder
+            "pageobjects/**/*.py",       # pageobjects/ (alternate spelling)
+            "keywords/**/*.py",          # Keyword-based actions
+            "fixtures/**/*.yaml",        # Test fixtures
+            "data/**/*.yaml",            # Data folder with YAML
+        ]
 
         # Always exclude these directories (system/cache)
         exclude_dirs = {".venv", "venv", ".env", "__pycache__", ".git", ".pytest_cache",
