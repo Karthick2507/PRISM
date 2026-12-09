@@ -352,16 +352,25 @@ class MLFrameworkDetector:
         # Read .gitignore patterns if available
         gitignore_patterns = self._read_gitignore(repo)
 
+        # Counters for verbose logging
+        excluded_by_dir = 0
+        excluded_by_gitignore = 0
+        excluded_by_empty = 0
+
         for pattern in patterns:
             for file_path in repo.glob(pattern):
                 relative_path = file_path.relative_to(repo)
 
                 # Skip if in excluded directory
                 if any(excluded in file_path.parts for excluded in exclude_dirs):
+                    excluded_by_dir += 1
+                    logger.debug(f"🚫 Dir excluded: {relative_path}")
                     continue
 
                 # Skip if matches .gitignore
                 if self._matches_gitignore(str(relative_path), gitignore_patterns):
+                    excluded_by_gitignore += 1
+                    logger.debug(f"🚫 Gitignore excluded: {relative_path}")
                     continue
 
                 if file_path.is_file():
@@ -370,10 +379,22 @@ class MLFrameworkDetector:
                         content = file_path.read_text(encoding='utf-8', errors='ignore')
                         # FIX #4: Skip empty files to avoid NaN in feature extraction
                         if not content.strip():
+                            excluded_by_empty += 1
+                            logger.debug(f"🚫 Empty file excluded: {relative_path}")
                             continue
                         files[str(relative_path)] = content
+                        logger.debug(f"✅ Included: {relative_path}")
                     except Exception as e:
                         logger.debug(f"Failed to read {file_path}: {e}")
+
+        # Summary logging
+        total_excluded = excluded_by_dir + excluded_by_gitignore + excluded_by_empty
+        logger.info(f"📊 File Filtering Summary:")
+        logger.info(f"   ├─ Included: {len(files)} files ✅")
+        logger.info(f"   ├─ Excluded by directory: {excluded_by_dir} files")
+        logger.info(f"   ├─ Excluded by .gitignore: {excluded_by_gitignore} files")
+        logger.info(f"   └─ Excluded by empty content: {excluded_by_empty} files")
+        logger.info(f"   └─ Total excluded: {total_excluded} files")
 
         return files
 
@@ -391,9 +412,12 @@ class MLFrameworkDetector:
                     # Skip comments and empty lines
                     if line and not line.startswith('#'):
                         patterns.append(line)
-                logger.debug(f"Loaded {len(patterns)} patterns from .gitignore")
+                logger.info(f"📄 .gitignore loaded: {len(patterns)} patterns")
+                logger.debug(f"   Patterns: {patterns[:10]}...")  # Show first 10
             except Exception as e:
-                logger.debug(f"Failed to read .gitignore: {e}")
+                logger.warning(f"Failed to read .gitignore: {e}")
+        else:
+            logger.info(f"⚠️  No .gitignore found in {repo}")
 
         return patterns
 
