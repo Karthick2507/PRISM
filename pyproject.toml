@@ -48,8 +48,8 @@ prism = "prism.cli.main:main"
 prism-karate = "prism.plugins.karate_bridge:main"
 
 [project.urls]
-Documentation = "https://github.com/karthick2507/prism"
-Repository = "https://github.com/karthick2507/prism"
+Documentation = "https://github.freewheel.tv/kdhamo798/prism"
+Repository = "https://github.freewheel.tv/kdhamo798/prism"
 
 [tool.setuptools]
 py-modules = ["main", "conftest"]
