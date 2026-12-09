@@ -285,12 +285,14 @@ class MLFrameworkDetector:
         logger.info("MLFrameworkDetector initialized")
 
     def analyze_repository(self, repo_path: str, selected_folders: Optional[List[Path]] = None,
+                          discovered_patterns: Optional[List[str]] = None,
                           confidence_threshold: float = 0.75) -> Dict[str, Any]:
         """Analyze repository and detect framework structure.
 
         Args:
             repo_path: Path to repository
             selected_folders: If provided, only scan these folders
+            discovered_patterns: If provided, use these patterns instead of hardcoded
             confidence_threshold: Minimum confidence for classification (0.0-1.0)
         """
         repo = Path(repo_path)
@@ -298,9 +300,12 @@ class MLFrameworkDetector:
         logger.info(f"Analyzing repository: {repo}")
         if selected_folders:
             logger.info(f"Scanning {len(selected_folders)} selected folders")
+        if discovered_patterns:
+            logger.info(f"Using {len(discovered_patterns)} discovered patterns")
 
         # Gather all test-related files
-        files_data = self._gather_test_files(repo, selected_folders=selected_folders)
+        files_data = self._gather_test_files(repo, selected_folders=selected_folders,
+                                            discovered_patterns=discovered_patterns)
         if not files_data:
             logger.warning("No test files found")
             return {}
@@ -349,34 +354,45 @@ class MLFrameworkDetector:
 
         return result
 
-    def _gather_test_files(self, repo: Path, selected_folders: Optional[List[Path]] = None) -> Dict[str, str]:
+    def _gather_test_files(self, repo: Path, selected_folders: Optional[List[Path]] = None,
+                          discovered_patterns: Optional[List[str]] = None) -> Dict[str, str]:
         """Gather test files, respecting .gitignore and excluding noise directories.
 
         Args:
             repo: Repository root path
             selected_folders: If provided, only scan these folders
+            discovered_patterns: If provided, use these discovered patterns
         """
         files = {}
 
         # Determine which folders to scan
         scan_base = selected_folders if selected_folders else [repo]
-        # Filename-based patterns + directory-based patterns for comprehensive detection
-        patterns = [
-            # Filename-based patterns (catches files with specific names)
-            "**/*test*.py", "**/*action*.py", "**/*page*.py",
-            "**/*data*.yaml", "**/*data*.yml",
 
-            # Directory-based patterns (catches ALL files in action/page/data folders)
-            "actions/**/*.py",           # All .py files under actions/
-            "action/**/*.py",            # Alternative: action/ folder
-            "page_objects/**/*.py",      # Page objects folder
-            "pages/**/*.py",             # Pages folder
-            "ui/**/*.py",                # UI folder
-            "pageobjects/**/*.py",       # pageobjects/ (alternate spelling)
-            "keywords/**/*.py",          # Keyword-based actions
-            "fixtures/**/*.yaml",        # Test fixtures
-            "data/**/*.yaml",            # Data folder with YAML
-        ]
+        # Pattern selection: DISCOVERED > DEFAULT (no hardcoding for selected folders)
+        if discovered_patterns:
+            # Use discovered patterns from pattern discovery (Phase 1)
+            patterns = discovered_patterns
+            logger.info(f"🎯 Using {len(patterns)} DISCOVERED patterns")
+        else:
+            # Full repo scan: use default comprehensive patterns
+            # (selected folders MUST use discovered patterns, not hardcoded!)
+            patterns = [
+                # Filename-based patterns
+                "**/*test*.py", "**/*action*.py", "**/*page*.py",
+                "**/*data*.yaml", "**/*data*.yml",
+
+                # Directory-based patterns
+                "actions/**/*.py",           # All .py files under actions/
+                "action/**/*.py",            # Alternative: action/ folder
+                "page_objects/**/*.py",      # Page objects folder
+                "pages/**/*.py",             # Pages folder
+                "ui/**/*.py",                # UI folder
+                "pageobjects/**/*.py",       # pageobjects/ (alternate spelling)
+                "keywords/**/*.py",          # Keyword-based actions
+                "fixtures/**/*.yaml",        # Test fixtures
+                "data/**/*.yaml",            # Data folder with YAML
+            ]
+            logger.info(f"Using default patterns for full repo scan")
 
         # Always exclude these directories (system/cache)
         exclude_dirs = {".venv", "venv", ".env", "__pycache__", ".git", ".pytest_cache",

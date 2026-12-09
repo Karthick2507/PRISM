@@ -5,6 +5,7 @@ from pathlib import Path
 from prism.cli.command import BaseCommand, CommandResult
 from prism.ml_framework_detector import MLFrameworkDetector
 from prism.interactive_folder_selector import InteractiveFolderSelector
+from prism.pattern_discovery import PatternDiscovery
 
 
 class LearnMLCommand(BaseCommand):
@@ -65,6 +66,8 @@ class LearnMLCommand(BaseCommand):
         try:
             # Interactive folder selection if requested
             selected_folders = None
+            discovery_report = None
+
             if args.interactive:
                 selector = InteractiveFolderSelector(str(scan_path))
                 selected_folders = selector.run_interactive()
@@ -76,11 +79,22 @@ class LearnMLCommand(BaseCommand):
                         exit_code=1
                     )
 
-            # Run ML detection
+                # PHASE 1: Discover patterns from selected folders
+                self.logger.info("\n📚 PHASE 1: Pattern Discovery")
+                self.logger.info("=" * 60)
+                discoverer = PatternDiscovery(selected_folders)
+                discovery_report = discoverer.discover_all_patterns()
+                discoverer.print_discovery_report(discovery_report)
+                self.logger.info("=" * 60)
+
+            # PHASE 2: Run ML detection with discovered patterns
+            self.logger.info("\n🤖 PHASE 2: ML Analysis")
+            self.logger.info("=" * 60)
             detector = MLFrameworkDetector()
             result = detector.analyze_repository(
                 str(scan_path),
                 selected_folders=selected_folders,
+                discovered_patterns=discovery_report.get('generated_scan_patterns') if discovery_report else None,
                 confidence_threshold=args.confidence
             )
 
