@@ -284,14 +284,23 @@ class MLFrameworkDetector:
         self.relationship_detector = FrameworkRelationshipDetector()
         logger.info("MLFrameworkDetector initialized")
 
-    def analyze_repository(self, repo_path: str) -> Dict[str, Any]:
-        """Analyze repository and detect framework structure."""
+    def analyze_repository(self, repo_path: str, selected_folders: Optional[List[Path]] = None,
+                          confidence_threshold: float = 0.75) -> Dict[str, Any]:
+        """Analyze repository and detect framework structure.
+
+        Args:
+            repo_path: Path to repository
+            selected_folders: If provided, only scan these folders
+            confidence_threshold: Minimum confidence for classification (0.0-1.0)
+        """
         repo = Path(repo_path)
 
         logger.info(f"Analyzing repository: {repo}")
+        if selected_folders:
+            logger.info(f"Scanning {len(selected_folders)} selected folders")
 
         # Gather all test-related files
-        files_data = self._gather_test_files(repo)
+        files_data = self._gather_test_files(repo, selected_folders=selected_folders)
         if not files_data:
             logger.warning("No test files found")
             return {}
@@ -340,10 +349,34 @@ class MLFrameworkDetector:
 
         return result
 
-    def _gather_test_files(self, repo: Path) -> Dict[str, str]:
-        """Gather test files, respecting .gitignore and excluding noise directories."""
+    def _gather_test_files(self, repo: Path, selected_folders: Optional[List[Path]] = None) -> Dict[str, str]:
+        """Gather test files, respecting .gitignore and excluding noise directories.
+
+        Args:
+            repo: Repository root path
+            selected_folders: If provided, only scan these folders
+        """
         files = {}
-        patterns = ["**/*test*.py", "**/*action*.py", "**/*page*.py", "**/*data*.yaml", "**/*data*.yml"]
+
+        # Determine which folders to scan
+        scan_base = selected_folders if selected_folders else [repo]
+        # Filename-based patterns + directory-based patterns for comprehensive detection
+        patterns = [
+            # Filename-based patterns (catches files with specific names)
+            "**/*test*.py", "**/*action*.py", "**/*page*.py",
+            "**/*data*.yaml", "**/*data*.yml",
+
+            # Directory-based patterns (catches ALL files in action/page/data folders)
+            "actions/**/*.py",           # All .py files under actions/
+            "action/**/*.py",            # Alternative: action/ folder
+            "page_objects/**/*.py",      # Page objects folder
+            "pages/**/*.py",             # Pages folder
+            "ui/**/*.py",                # UI folder
+            "pageobjects/**/*.py",       # pageobjects/ (alternate spelling)
+            "keywords/**/*.py",          # Keyword-based actions
+            "fixtures/**/*.yaml",        # Test fixtures
+            "data/**/*.yaml",            # Data folder with YAML
+        ]
 
         # Always exclude these directories (system/cache)
         exclude_dirs = {".venv", "venv", ".env", "__pycache__", ".git", ".pytest_cache",
@@ -358,34 +391,35 @@ class MLFrameworkDetector:
         excluded_by_empty = 0
 
         for pattern in patterns:
-            for file_path in repo.glob(pattern):
-                relative_path = file_path.relative_to(repo)
+            for base_folder in scan_base:
+                for file_path in base_folder.glob(pattern):
+                    relative_path = file_path.relative_to(repo)
 
-                # Skip if in excluded directory
-                if any(excluded in file_path.parts for excluded in exclude_dirs):
-                    excluded_by_dir += 1
-                    logger.debug(f"🚫 Dir excluded: {relative_path}")
-                    continue
+                    # Skip if in excluded directory
+                    if any(excluded in file_path.parts for excluded in exclude_dirs):
+                        excluded_by_dir += 1
+                        logger.debug(f"🚫 Dir excluded: {relative_path}")
+                        continue
 
-                # Skip if matches .gitignore
-                if self._matches_gitignore(str(relative_path), gitignore_patterns):
-                    excluded_by_gitignore += 1
-                    logger.debug(f"🚫 Gitignore excluded: {relative_path}")
-                    continue
+                    # Skip if matches .gitignore
+                    if self._matches_gitignore(str(relative_path), gitignore_patterns):
+                        excluded_by_gitignore += 1
+                        logger.debug(f"🚫 Gitignore excluded: {relative_path}")
+                        continue
 
-                if file_path.is_file():
-                    try:
-                        # FIX #2: Handle encoding errors gracefully
-                        content = file_path.read_text(encoding='utf-8', errors='ignore')
-                        # FIX #4: Skip empty files to avoid NaN in feature extraction
-                        if not content.strip():
-                            excluded_by_empty += 1
-                            logger.debug(f"🚫 Empty file excluded: {relative_path}")
-                            continue
-                        files[str(relative_path)] = content
-                        logger.debug(f"✅ Included: {relative_path}")
-                    except Exception as e:
-                        logger.debug(f"Failed to read {file_path}: {e}")
+                    if file_path.is_file():
+                        try:
+                            # FIX #2: Handle encoding errors gracefully
+                            content = file_path.read_text(encoding='utf-8', errors='ignore')
+                            # FIX #4: Skip empty files to avoid NaN in feature extraction
+                            if not content.strip():
+                                excluded_by_empty += 1
+                                logger.debug(f"🚫 Empty file excluded: {relative_path}")
+                                continue
+                            files[str(relative_path)] = content
+                            logger.debug(f"✅ Included: {relative_path}")
+                        except Exception as e:
+                            logger.debug(f"Failed to read {file_path}: {e}")
 
         # Summary logging
         total_excluded = excluded_by_dir + excluded_by_gitignore + excluded_by_empty

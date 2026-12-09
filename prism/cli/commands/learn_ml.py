@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from prism.cli.command import BaseCommand, CommandResult
 from prism.ml_framework_detector import MLFrameworkDetector
+from prism.interactive_folder_selector import InteractiveFolderSelector
 
 
 class LearnMLCommand(BaseCommand):
@@ -20,6 +21,11 @@ class LearnMLCommand(BaseCommand):
             help="Root path to scan"
         )
         parser.add_argument(
+            "--interactive",
+            action="store_true",
+            help="Interactively select folders to scan"
+        )
+        parser.add_argument(
             "--output",
             type=str,
             default=None,
@@ -29,6 +35,12 @@ class LearnMLCommand(BaseCommand):
             "--verbose",
             action="store_true",
             help="Verbose output"
+        )
+        parser.add_argument(
+            "--confidence",
+            type=float,
+            default=0.75,
+            help="Confidence threshold for classification (0.0-1.0, default 0.75)"
         )
 
     def execute(self, args: argparse.Namespace) -> CommandResult:
@@ -47,11 +59,30 @@ class LearnMLCommand(BaseCommand):
         self.logger.info("🤖 ML FRAMEWORK DETECTOR (CodeBERT POC)")
         self.logger.info("=" * 60)
         self.logger.info(f"Path: {scan_path}")
+        self.logger.info(f"Mode: {'Interactive' if args.interactive else 'Auto'}")
         self.logger.info("")
 
         try:
+            # Interactive folder selection if requested
+            selected_folders = None
+            if args.interactive:
+                selector = InteractiveFolderSelector(str(scan_path))
+                selected_folders = selector.run_interactive()
+
+                if not selected_folders:
+                    return CommandResult(
+                        success=False,
+                        message="✗ No folders selected",
+                        exit_code=1
+                    )
+
+            # Run ML detection
             detector = MLFrameworkDetector()
-            result = detector.analyze_repository(str(scan_path))
+            result = detector.analyze_repository(
+                str(scan_path),
+                selected_folders=selected_folders,
+                confidence_threshold=args.confidence
+            )
 
             if not result:
                 return CommandResult(
