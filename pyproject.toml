@@ -3,7 +3,7 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "prism-fw"
+name = "prism-karate"
 version = "2.0.0"
 description = "Playwright Record, Intelligent Self-healing & Multi-language ML automation framework"
 readme = "README.md"
@@ -31,6 +31,10 @@ dependencies = [
     "joblib>=1.4.0",
     "skl2onnx>=1.16.0",
     "onnxruntime>=1.17.0",
+
+    # ML Framework Detection (CodeBERT + GraphCodeBERT)
+    "torch>=2.6.0",
+    "transformers>=4.30.0",
 
     # Folder scanner data-file readers (Option C — Batch 3)
     "pyyaml>=6.0.1",

@@ -22,6 +22,10 @@ joblib>=1.4.0
 skl2onnx>=1.16.0       # sklearn → ONNX export
 onnxruntime>=1.17.0    # CPU-only ONNX inference
 
+# ML Framework Detection (CodeBERT + GraphCodeBERT)
+torch>=2.6.0           # Required for CodeBERT embeddings
+transformers>=4.30.0   # Hugging Face transformers (CodeBERT/GraphCodeBERT)
+
 # Folder scanner (Option C) — file content classification
 pyyaml>=6.0.1          # YAML data files
 openpyxl>=3.1.0        # XLSX data files
