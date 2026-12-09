@@ -161,23 +161,25 @@ class PatternDiscovery:
         logger.debug(f"    Code patterns discovered: {dict(self.patterns['code_patterns'])}")
 
     def _build_scan_patterns(self) -> List[str]:
-        """Build scan patterns from discovered patterns."""
+        """Build scan patterns from discovered patterns (relative to selected folders)."""
         logger.info("  └─ Building dynamic scan patterns...")
 
         patterns = []
 
-        # 1. All discovered extensions
+        # 1. All discovered extensions (match ANY file with these extensions)
         for ext in sorted(self.patterns['file_extensions']):
             patterns.append(f"**/*{ext}")
 
-        # 2. Discovered naming patterns
+        # 2. Discovered naming patterns (match files with specific names)
         for ext, naming_pats in self.patterns['file_naming_patterns'].items():
             for pat in set(naming_pats):  # Deduplicate
                 patterns.append(f"**/{pat}{ext}")
 
-        # 3. Discovered folder structures
+        # 3. Discovered subfolders within selected folders (match contents)
         for folder_name, info in self.patterns['folder_structure'].items():
             for subdir in info.get('subfolders', []):
+                # Pattern is relative to the selected folder, not the repo
+                # E.g., if selected_folder is 'actions/', pattern should be 'helpers/**/*'
                 patterns.append(f"{subdir}/**/*")
 
         # Deduplicate and sort
