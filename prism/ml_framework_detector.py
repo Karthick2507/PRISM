@@ -20,6 +20,10 @@ try:
     from transformers import AutoTokenizer, AutoModel
     import torch
     HAS_TRANSFORMERS = True
+    # Check PyTorch version
+    torch_version = tuple(map(int, torch.__version__.split('.')[:2]))
+    if torch_version < (2, 6):
+        logger.warning(f"PyTorch {torch.__version__} < 2.6 required. Upgrade: pip install --upgrade torch")
 except ImportError:
     HAS_TRANSFORMERS = False
     logger.warning("Transformers not installed. Install with: pip install transformers torch")
@@ -126,8 +130,13 @@ class CodeFeatureAnalyzer:
 
             # Code length indicators
             "line_count": float(len(code.split("\n"))),
-            "avg_line_length": float(np.mean([len(line) for line in code.split("\n") if line.strip()])),
+            "avg_line_length": float(np.mean([len(line) for line in code.split("\n") if line.strip()]) if code.strip() else 0.0),
         }
+
+        # FIX #4: Replace NaN values with 0.0 to prevent classifier corruption
+        for key in features:
+            if isinstance(features[key], float) and np.isnan(features[key]):
+                features[key] = 0.0
 
         return features
 
@@ -213,33 +222,53 @@ class FrameworkRelationshipDetector:
 
     @staticmethod
     def cluster_related_files(files_data: Dict[str, str], file_types: Dict[str, str]) -> List[List[str]]:
-        """Cluster files that belong together."""
-        # Simple heuristic: files imported together belong together
+        """Cluster files that belong together (improved grouping)."""
+        # FIX #5: Group by directory first, then by relationships
         clusters = []
         processed = set()
 
-        for filename, code in files_data.items():
-            if filename in processed:
+        # Group files by test suite/module
+        test_groups = {}
+        for filename in files_data:
+            # Extract directory path as group key
+            parts = filename.split('/')
+            # Use first 1-2 directory levels as group
+            if len(parts) > 1:
+                group_key = '/'.join(parts[:-1])
+            else:
+                group_key = "root"
+
+            if group_key not in test_groups:
+                test_groups[group_key] = []
+            test_groups[group_key].append(filename)
+
+        # Create clusters from groups, merging small ones
+        for group_key, group_files in test_groups.items():
+            if any(f in processed for f in group_files):
                 continue
 
-            cluster = {filename}
-            imports = FrameworkRelationshipDetector.detect_imports(code)
+            cluster = set(group_files)
 
-            # Find files that match imported names
-            for imported in imports:
-                for other_file in files_data:
-                    if imported in other_file.lower() and other_file not in processed:
-                        cluster.add(other_file)
+            # For each test file, add its related action/page/data files
+            for filename in group_files:
+                if file_types.get(filename) == "test":
+                    # Find action/page/data for this test
+                    base_name = filename.split('/')[-1].replace("test_", "").replace(".py", "")
+                    for other_file in files_data:
+                        if other_file not in cluster and other_file not in processed:
+                            other_name = other_file.split('/')[-1].lower()
+                            if base_name in other_name or other_name.startswith("action") or other_name.startswith("page"):
+                                cluster.add(other_file)
 
-            # Add files that import this file
-            for other_file, other_code in files_data.items():
-                if other_file not in processed:
-                    other_imports = FrameworkRelationshipDetector.detect_imports(other_code)
-                    if any(imp in filename.lower() for imp in other_imports):
-                        cluster.add(other_file)
+            if cluster and all(f not in processed for f in cluster):
+                clusters.append(list(cluster))
+                processed.update(cluster)
 
-            clusters.append(list(cluster))
-            processed.update(cluster)
+        # Add remaining unprocessed files as single-file clusters
+        for filename in files_data:
+            if filename not in processed:
+                clusters.append([filename])
+                processed.add(filename)
 
         return clusters
 
@@ -312,21 +341,83 @@ class MLFrameworkDetector:
         return result
 
     def _gather_test_files(self, repo: Path) -> Dict[str, str]:
-        """Gather all test-related files."""
+        """Gather test files, respecting .gitignore and excluding noise directories."""
         files = {}
         patterns = ["**/*test*.py", "**/*action*.py", "**/*page*.py", "**/*data*.yaml", "**/*data*.yml"]
 
+        # Always exclude these directories (system/cache)
+        exclude_dirs = {".venv", "venv", ".env", "__pycache__", ".git", ".pytest_cache",
+                       "node_modules", "site-packages", ".egg-info", "build", "dist", "pipeline"}
+
+        # Read .gitignore patterns if available
+        gitignore_patterns = self._read_gitignore(repo)
+
         for pattern in patterns:
             for file_path in repo.glob(pattern):
+                relative_path = file_path.relative_to(repo)
+
+                # Skip if in excluded directory
+                if any(excluded in file_path.parts for excluded in exclude_dirs):
+                    continue
+
+                # Skip if matches .gitignore
+                if self._matches_gitignore(str(relative_path), gitignore_patterns):
+                    continue
+
                 if file_path.is_file():
                     try:
-                        content = file_path.read_text()
-                        relative_path = file_path.relative_to(repo)
+                        # FIX #2: Handle encoding errors gracefully
+                        content = file_path.read_text(encoding='utf-8', errors='ignore')
+                        # FIX #4: Skip empty files to avoid NaN in feature extraction
+                        if not content.strip():
+                            continue
                         files[str(relative_path)] = content
                     except Exception as e:
-                        logger.warning(f"Failed to read {file_path}: {e}")
+                        logger.debug(f"Failed to read {file_path}: {e}")
 
         return files
+
+    @staticmethod
+    def _read_gitignore(repo: Path) -> List[str]:
+        """Read .gitignore patterns."""
+        gitignore_path = repo / ".gitignore"
+        patterns = []
+
+        if gitignore_path.exists():
+            try:
+                content = gitignore_path.read_text(encoding='utf-8', errors='ignore')
+                for line in content.split('\n'):
+                    line = line.strip()
+                    # Skip comments and empty lines
+                    if line and not line.startswith('#'):
+                        patterns.append(line)
+                logger.debug(f"Loaded {len(patterns)} patterns from .gitignore")
+            except Exception as e:
+                logger.debug(f"Failed to read .gitignore: {e}")
+
+        return patterns
+
+    @staticmethod
+    def _matches_gitignore(file_path: str, patterns: List[str]) -> bool:
+        """Check if file matches any gitignore pattern."""
+        import fnmatch
+
+        for pattern in patterns:
+            # Handle directory patterns
+            if pattern.endswith('/'):
+                dir_pattern = pattern.rstrip('/')
+                if file_path.startswith(dir_pattern + '/') or file_path == dir_pattern:
+                    return True
+            # Handle file patterns
+            elif fnmatch.fnmatch(file_path, pattern):
+                return True
+            # Handle nested patterns like node_modules/**
+            elif '**' in pattern:
+                pattern_simple = pattern.replace('**/', '').replace('/**', '')
+                if pattern_simple in file_path:
+                    return True
+
+        return False
 
     @staticmethod
     def _classify_by_rules(features: Dict[str, float], filename: str) -> str:
