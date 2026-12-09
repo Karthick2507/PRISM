@@ -68,9 +68,14 @@ class LearnMLCommand(BaseCommand):
             selected_folders = None
             discovery_report = None
 
+            self.logger.debug(f"DEBUG: args.interactive = {args.interactive}")
+
             if args.interactive:
+                self.logger.debug("DEBUG: Entering interactive mode")
                 selector = InteractiveFolderSelector(str(scan_path))
                 selected_folders = selector.run_interactive()
+
+                self.logger.debug(f"DEBUG: selected_folders = {selected_folders}")
 
                 if not selected_folders:
                     return CommandResult(
@@ -82,10 +87,15 @@ class LearnMLCommand(BaseCommand):
                 # PHASE 1: Discover patterns from selected folders
                 self.logger.info("\n📚 PHASE 1: Pattern Discovery")
                 self.logger.info("=" * 60)
+                self.logger.debug(f"DEBUG: Creating PatternDiscovery with {len(selected_folders)} folders")
                 discoverer = PatternDiscovery(selected_folders)
+                self.logger.debug("DEBUG: Running discover_all_patterns()")
                 discovery_report = discoverer.discover_all_patterns()
+                self.logger.debug(f"DEBUG: discovery_report keys = {list(discovery_report.keys()) if discovery_report else None}")
                 discoverer.print_discovery_report(discovery_report)
                 self.logger.info("=" * 60)
+            else:
+                self.logger.debug("DEBUG: Not in interactive mode")
 
             # PHASE 2: Run ML detection with discovered patterns
             self.logger.info("\n🤖 PHASE 2: ML Analysis")
