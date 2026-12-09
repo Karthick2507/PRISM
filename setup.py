@@ -11,7 +11,7 @@ with open("README.md", "r", encoding="utf-8") as f:
     long_description = f.read()
 
 setup(
-    name="prism-automation",
+    name="prism-karate",
     version="1.0.0",
     description="PRISM - Full-Stack Shadow Coding Test Automation Platform",
     long_description=long_description,
@@ -46,6 +46,9 @@ setup(
         "joblib>=1.2.0",
         "python-dotenv>=0.21.0",
         "colorlog>=6.7.0",
+        # ML Framework Detection (CodeBERT + GraphCodeBERT)
+        "torch>=2.6.0",
+        "transformers>=4.30.0",
     ],
 
     extras_require={
