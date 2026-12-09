@@ -368,24 +368,14 @@ class MLFrameworkDetector:
         # Determine which folders to scan
         scan_base = selected_folders if selected_folders else [repo]
 
-        # Different patterns based on whether we're scanning selected folders or full repo
+        # Pattern selection: DISCOVERED > DEFAULT (no hardcoding for selected folders)
         if discovered_patterns:
-            # Use discovered patterns from pattern discovery
+            # Use discovered patterns from pattern discovery (Phase 1)
             patterns = discovered_patterns
-            logger.info(f"🎯 Using {len(patterns)} discovered patterns")
-        elif selected_folders:
-            # When scanning selected folders without discovery, use broad patterns
-            patterns = [
-                "**/*.py",           # All Python files
-                "**/*.yaml",         # All YAML files
-                "**/*.yml",          # Alternative YAML
-                "**/*.feature",      # BDD feature files
-                "**/*.json",         # JSON data files
-                "**/*.properties",   # Property files
-            ]
-            logger.info(f"Using broad patterns for {len(selected_folders)} selected folders")
+            logger.info(f"🎯 Using {len(patterns)} DISCOVERED patterns")
         else:
-            # Full repo scan: use specific patterns
+            # Full repo scan: use default comprehensive patterns
+            # (selected folders MUST use discovered patterns, not hardcoded!)
             patterns = [
                 # Filename-based patterns
                 "**/*test*.py", "**/*action*.py", "**/*page*.py",
@@ -402,6 +392,7 @@ class MLFrameworkDetector:
                 "fixtures/**/*.yaml",        # Test fixtures
                 "data/**/*.yaml",            # Data folder with YAML
             ]
+            logger.info(f"Using default patterns for full repo scan")
 
         # Always exclude these directories (system/cache)
         exclude_dirs = {".venv", "venv", ".env", "__pycache__", ".git", ".pytest_cache",
