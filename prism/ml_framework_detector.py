@@ -360,23 +360,38 @@ class MLFrameworkDetector:
 
         # Determine which folders to scan
         scan_base = selected_folders if selected_folders else [repo]
-        # Filename-based patterns + directory-based patterns for comprehensive detection
-        patterns = [
-            # Filename-based patterns (catches files with specific names)
-            "**/*test*.py", "**/*action*.py", "**/*page*.py",
-            "**/*data*.yaml", "**/*data*.yml",
 
-            # Directory-based patterns (catches ALL files in action/page/data folders)
-            "actions/**/*.py",           # All .py files under actions/
-            "action/**/*.py",            # Alternative: action/ folder
-            "page_objects/**/*.py",      # Page objects folder
-            "pages/**/*.py",             # Pages folder
-            "ui/**/*.py",                # UI folder
-            "pageobjects/**/*.py",       # pageobjects/ (alternate spelling)
-            "keywords/**/*.py",          # Keyword-based actions
-            "fixtures/**/*.yaml",        # Test fixtures
-            "data/**/*.yaml",            # Data folder with YAML
-        ]
+        # Different patterns based on whether we're scanning selected folders or full repo
+        if selected_folders:
+            # When scanning selected folders, use broad patterns (avoid nested folder names)
+            # This avoids patterns like actions/**/*.py when base_folder is already actions/
+            patterns = [
+                "**/*.py",           # All Python files
+                "**/*.yaml",         # All YAML files
+                "**/*.yml",          # Alternative YAML
+                "**/*.feature",      # BDD feature files
+                "**/*.json",         # JSON data files
+                "**/*.properties",   # Property files
+            ]
+            logger.info(f"Using broad patterns for {len(selected_folders)} selected folders")
+        else:
+            # Full repo scan: use specific patterns
+            patterns = [
+                # Filename-based patterns
+                "**/*test*.py", "**/*action*.py", "**/*page*.py",
+                "**/*data*.yaml", "**/*data*.yml",
+
+                # Directory-based patterns
+                "actions/**/*.py",           # All .py files under actions/
+                "action/**/*.py",            # Alternative: action/ folder
+                "page_objects/**/*.py",      # Page objects folder
+                "pages/**/*.py",             # Pages folder
+                "ui/**/*.py",                # UI folder
+                "pageobjects/**/*.py",       # pageobjects/ (alternate spelling)
+                "keywords/**/*.py",          # Keyword-based actions
+                "fixtures/**/*.yaml",        # Test fixtures
+                "data/**/*.yaml",            # Data folder with YAML
+            ]
 
         # Always exclude these directories (system/cache)
         exclude_dirs = {".venv", "venv", ".env", "__pycache__", ".git", ".pytest_cache",
